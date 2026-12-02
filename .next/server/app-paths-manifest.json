@@ -1,0 +1,4 @@
+{
+  "/(customer)/page": "app/(customer)/page.js",
+  "/(customer)/matches/page": "app/(customer)/matches/page.js"
+}

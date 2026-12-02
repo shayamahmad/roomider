@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum IntentType {
+  HAS_FLAT
+  NEEDS_BOTH
+  TEAM_UP
+}
+
+enum SwipeAction {
+  LIKE
+  PASS
+  SAVE
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  age          Int?
+  occupation   String?
+  countryCode  String    @default("IN")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  profile      Profile?
+  listings     Listing[]
+  swipesGiven  Swipe[]   @relation("SwipesGiven")
+  swipesTarget Swipe[]   @relation("SwipesTarget")
+  matchesAsA   Match[]   @relation("MatchUserA")
+  matchesAsB   Match[]   @relation("MatchUserB")
+  messages     Message[]
+}
+
+model Profile {
+  id               String        @id @default(cuid())
+  userId           String        @unique
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  countryCode      String        @default("IN")
+  city             String
+  neighborhoods    String[]
+  intent           IntentType    @default(NEEDS_BOTH)
+  budgetMin        Int
+  budgetMax        Int
+  moveInTimeline   String
+  preferredRoom    String
+  sleepSchedule    String        // "early_bird" | "balanced" | "night_owl"
+  cleanlinessLevel Int           // 1..5
+  guestFrequency   String        // "rare" | "weekends" | "frequent"
+  smokingPolicy    String        // "non_smoker" | "outside_only" | "smoker"
+  petPolicy        String        // "no_pets" | "pet_friendly" | "has_pet"
+  workSchedule     String        // "wfh" | "hybrid" | "office"
+  expenseStyle     String        // "splitwise_exact" | "50_50" | "shared_pot"
+  choreStyle       String        // "daily_zero" | "rota" | "hired_help" | "relaxed"
+  countryHabits    Json
+  prompts          Json
+  audioBioNote     String?
+  verifications    Json
+  bio              String
+  endorsements     Endorsement[]
+  updatedAt        DateTime      @updatedAt
+}
+
+model Listing {
+  id              String   @id @default(cuid())
+  ownerId         String
+  owner           User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  countryCode     String
+  city            String
+  neighborhood    String
+  title           String
+  roomType        String
+  rentAmount      Int
+  billingPeriod   String   // "monthly" | "weekly"
+  depositMonthsOrWeeks Int
+  billsIncluded   Boolean  @default(false)
+  availableFrom   String
+  photos          String[]
+  localAttributes Json
+  isVerified      Boolean  @default(true)
+  createdAt       DateTime @default(now())
+}
+
+model Swipe {
+  id                 String      @id @default(cuid())
+  fromUserId         String
+  toUserId           String
+  action             SwipeAction
+  compatibilityScore Int
+  createdAt          DateTime    @default(now())
+
+  fromUser User @relation("SwipesGiven", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser   User @relation("SwipesTarget", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@unique([fromUserId, toUserId])
+}
+
+model Match {
+  id                 String    @id @default(cuid())
+  userAId            String
+  userBId            String
+  compatibilityScore Int
+  meetupProposal     Json?
+  charterSigned      Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+
+  userA    User      @relation("MatchUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB    User      @relation("MatchUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([userAId, userBId])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  matchId   String
+  senderId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  match  Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender User  @relation(fields: [senderId], references: [id], onDelete: Cascade)
+}
+
+model Endorsement {
+  id        String   @id @default(cuid())
+  profileId String
+  author    String
+  tag       String
+  quote     String
+  createdAt DateTime @default(now())
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
