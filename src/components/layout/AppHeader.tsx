@@ -2,35 +2,15 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import {
-  Compass,
-  Globe2,
-  MessageCircle,
-  SlidersHorizontal,
-  UserCheck,
-} from 'lucide-react';
+import { Globe2 } from 'lucide-react';
+import { SignInButton, SignUpButton, UserButton, useUser } from '@clerk/nextjs';
 import { COUNTRY_LIST } from '@/config/countries';
 import { useRoomider } from '@/context/RoomiderContext';
-import { cn } from '@/lib/utils';
 import { CountryCode } from '@/types/roomider';
 
-const NAV_ITEMS = [
-  { href: '/', label: 'Overview', icon: Globe2 },
-  { href: '/discover', label: 'Discover', icon: Compass },
-  { href: '/onboarding', label: 'Profiler', icon: SlidersHorizontal },
-  { href: '/matches', label: 'Matches', icon: MessageCircle },
-  { href: '/profile', label: 'Profile', icon: UserCheck },
-];
-
 export const AppHeader: React.FC = () => {
-  const pathname = usePathname();
-  const { countryCode, setCountryCode, countryConfig, matchedIds, candidates } =
-    useRoomider();
-
-  const localMatchesCount = matchedIds.filter((id) =>
-    candidates.some((c) => c.id === id)
-  ).length;
+  const { countryCode, setCountryCode, countryConfig } = useRoomider();
+  const { isLoaded, isSignedIn } = useUser();
 
   return (
     <header className="no-print sticky top-0 z-40 border-b border-[#EAE2D6] bg-[#FAF8F5]/90 backdrop-blur-md">
@@ -70,36 +50,8 @@ export const AppHeader: React.FC = () => {
           </div>
         </Link>
 
-        {/* Desktop Nav */}
-        <nav className="hidden items-center gap-1 rounded-full border border-[#EAE2D6] bg-white p-1 md:flex">
-          {NAV_ITEMS.map((item) => {
-            const active = pathname === item.href;
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all',
-                  active
-                    ? 'bg-[#171412] text-white shadow-xs'
-                    : 'text-[#524940] hover:bg-[#F3EDE3] hover:text-[#171412]'
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{item.label}</span>
-                {item.href === '/matches' && localMatchesCount > 0 && (
-                  <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E85D3F] px-1 text-[10px] font-bold text-white">
-                    {localMatchesCount}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Country Selector right in Navbar */}
-        <div className="flex items-center gap-2">
+        {/* Right side: country selector + auth buttons */}
+        <div className="flex items-center gap-2 sm:gap-3">
           <div className="flex items-center gap-1 rounded-full border border-[#DDD4C7] bg-white px-2.5 py-1.5 shadow-2xs">
             <Globe2 className="h-3.5 w-3.5 text-[#E85D3F]" />
             <select
@@ -115,6 +67,26 @@ export const AppHeader: React.FC = () => {
               ))}
             </select>
           </div>
+
+          {!isLoaded ? null : isSignedIn ? (
+            <UserButton />
+          ) : (
+            <>
+              {/* Opens the Clerk sign-in page */}
+              <SignInButton mode="redirect" forceRedirectUrl="/dashboard">
+                <button className="rounded-full px-3.5 py-2 text-xs font-semibold text-[#524940] transition-colors hover:bg-[#F3EDE3] hover:text-[#171412]">
+                  Sign in
+                </button>
+              </SignInButton>
+
+              {/* Opens the Clerk sign-up page */}
+              <SignUpButton mode="redirect" forceRedirectUrl="/dashboard">
+                <button className="rounded-full bg-[#171412] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#E85D3F]">
+                  Get started
+                </button>
+              </SignUpButton>
+            </>
+          )}
         </div>
       </div>
     </header>

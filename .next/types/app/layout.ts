@@ -1,4 +1,4 @@
-// File: /Users/sofiamahwez/Desktop/works/projects/roomider/src/app/layout.tsx
+// File: D:\ML DataSet\roomider\src\app\layout.tsx
 import * as entry from '../../../src/app/layout.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 
