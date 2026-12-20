@@ -3,14 +3,15 @@
 import React from 'react';
 import Link from 'next/link';
 import { Globe2 } from 'lucide-react';
-import { SignInButton, SignUpButton, UserButton, useUser } from '@clerk/nextjs';
 import { COUNTRY_LIST } from '@/config/countries';
 import { useRoomider } from '@/context/RoomiderContext';
 import { CountryCode } from '@/types/roomider';
+import { useAuth } from '@/components/auth/AuthProvider';
+import UserMenu from '@/components/auth/UserMenu';
 
 export const AppHeader: React.FC = () => {
   const { countryCode, setCountryCode, countryConfig } = useRoomider();
-  const { isLoaded, isSignedIn } = useUser();
+  const { user } = useAuth();
 
   return (
     <header className="no-print sticky top-0 z-40 border-b border-[#EAE2D6] bg-[#FAF8F5]/90 backdrop-blur-md">
@@ -50,7 +51,7 @@ export const AppHeader: React.FC = () => {
           </div>
         </Link>
 
-        {/* Right side: country selector + auth buttons */}
+        {/* Right side: country selector + account */}
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="flex items-center gap-1 rounded-full border border-[#DDD4C7] bg-white px-2.5 py-1.5 shadow-2xs">
             <Globe2 className="h-3.5 w-3.5 text-[#E85D3F]" />
@@ -68,23 +69,22 @@ export const AppHeader: React.FC = () => {
             </select>
           </div>
 
-          {!isLoaded ? null : isSignedIn ? (
-            <UserButton />
+          {user ? (
+            <UserMenu />
           ) : (
             <>
-              {/* Opens the Clerk sign-in page */}
-              <SignInButton mode="redirect" forceRedirectUrl="/dashboard">
-                <button className="rounded-full px-3.5 py-2 text-xs font-semibold text-[#524940] transition-colors hover:bg-[#F3EDE3] hover:text-[#171412]">
-                  Sign in
-                </button>
-              </SignInButton>
-
-              {/* Opens the Clerk sign-up page */}
-              <SignUpButton mode="redirect" forceRedirectUrl="/dashboard">
-                <button className="rounded-full bg-[#171412] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#E85D3F]">
-                  Get started
-                </button>
-              </SignUpButton>
+              <Link
+                href="/sign-in"
+                className="rounded-full px-3.5 py-2 text-xs font-semibold text-[#524940] transition-colors hover:bg-[#F3EDE3] hover:text-[#171412]"
+              >
+                Sign in
+              </Link>
+              <Link
+                href="/sign-up"
+                className="rounded-full bg-[#171412] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#E85D3F]"
+              >
+                Get started
+              </Link>
             </>
           )}
         </div>

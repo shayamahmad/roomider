@@ -1,12 +1,13 @@
-import { clerkMiddleware } from "@clerk/nextjs/server";
+import type { NextRequest } from 'next/server';
+import { updateSession } from '@/lib/supabase/middleware';
 
-// Clerk still needs this middleware to run.
-// Auth checks now live inside each protected page (see dashboard/page.tsx).
-export default clerkMiddleware();
+// Next.js 15 uses middleware.ts. (On Next.js 16 rename this file to proxy.ts and the function to proxy.)
+export async function middleware(request: NextRequest) {
+  return updateSession(request);
+}
 
 export const config = {
   matcher: [
-    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
-    "/(api|trpc)(.*)",
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };
