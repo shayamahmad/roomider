@@ -3,8 +3,18 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { LayoutDashboard, LogOut, User as UserIcon } from 'lucide-react';
+import { Bell, Heart, LayoutDashboard, LogOut, MessageSquare, Search, Settings, User as UserIcon } from 'lucide-react';
 import { useAuth } from './AuthProvider';
+
+const MENU = [
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/discover', label: 'Discover', icon: Search },
+  { href: '/matches', label: 'My Matches', icon: Heart },
+  { href: '/messages', label: 'Messages', icon: MessageSquare },
+  { href: '/notifications', label: 'Notifications', icon: Bell },
+  { href: '/profile', label: 'My Profile', icon: UserIcon },
+  { href: '/settings', label: 'Settings', icon: Settings },
+];
 
 export default function UserMenu() {
   const { user, displayName, avatarUrl, signOut } = useAuth();
@@ -66,12 +76,12 @@ export default function UserMenu() {
             <p className="truncate text-xs text-[#6B6257]">{user.email}</p>
           </div>
           <div className="my-1 h-px bg-[#EAE2D6]" />
-          <Link href="/dashboard" role="menuitem" onClick={() => setOpen(false)} className={itemCls}>
-            <LayoutDashboard className="h-3.5 w-3.5" /> Dashboard
-          </Link>
-          <Link href="/profile" role="menuitem" onClick={() => setOpen(false)} className={itemCls}>
-            <UserIcon className="h-3.5 w-3.5" /> My Profile
-          </Link>
+          {MENU.map(({ href, label, icon: Icon }) => (
+            <Link key={href} href={href} role="menuitem" onClick={() => setOpen(false)} className={itemCls}>
+              <Icon className="h-3.5 w-3.5" /> {label}
+            </Link>
+          ))}
+          <div className="my-1 h-px bg-[#EAE2D6]" />
           <button type="button" role="menuitem" onClick={signOut} className={`${itemCls} text-[#C83E25]`}>
             <LogOut className="h-3.5 w-3.5" /> Sign out
           </button>

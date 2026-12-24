@@ -4,7 +4,6 @@ import './globals.css';
 
 import { RoomiderProvider } from '@/context/RoomiderContext';
 import { AppHeader } from '@/components/layout/AppHeader';
-import AppShell from '@/components/layout/AppShell';
 import { AuthProvider } from '@/components/auth/AuthProvider';
 import { createClient } from '@/lib/supabase/server';
 
@@ -34,9 +33,7 @@ export default async function RootLayout({
         <AuthProvider initialUser={user}>
           <RoomiderProvider>
             <AppHeader />
-            <main>
-              <AppShell>{children}</AppShell>
-            </main>
+            {children}
           </RoomiderProvider>
         </AuthProvider>
       </body>

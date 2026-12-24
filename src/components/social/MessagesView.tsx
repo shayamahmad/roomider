@@ -1,0 +1,306 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, Loader2, MessageSquare, Send } from 'lucide-react';
+import { getMatches } from '@/actions/matches';
+import { getConversation, markRead, sendMessage } from '@/actions/messages';
+import { createClient } from '@/lib/supabase/client';
+import { clockTime, dayLabel, shortTime } from '@/lib/time';
+import { cn } from '@/lib/utils';
+import type { ChatMessage, MatchItem, Person } from '@/types/social';
+import Notice, { EmptyState } from './Notice';
+import PersonAvatar from './PersonAvatar';
+
+type Err = { error: string; needsSetup?: boolean } | null;
+
+type RealtimeRow = {
+  id: string;
+  match_id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+  read_at: string | null;
+};
+
+export default function MessagesView({ matchId }: { matchId?: string }) {
+  const [list, setList] = useState<MatchItem[] | null>(null);
+  const [listErr, setListErr] = useState<Err>(null);
+
+  const loadList = useCallback(async () => {
+    const res = await getMatches();
+    if (res.ok) {
+      setList(res.matches);
+      setListErr(null);
+    } else setListErr(res);
+  }, []);
+
+  useEffect(() => {
+    void loadList();
+    const id = setInterval(loadList, 20_000);
+    return () => clearInterval(id);
+  }, [loadList]);
+
+  return (
+    <main className="h-[calc(100vh-73px)] p-0 md:p-6">
+      <div className="flex h-full overflow-hidden bg-[#FEF9F4] ring-1 ring-[#F3E8DC] md:rounded-2xl">
+        {/* Conversation list */}
+        <aside
+          className={cn(
+            'w-full shrink-0 flex-col border-r border-[#F3E8DC] md:flex md:w-80',
+            matchId ? 'hidden' : 'flex'
+          )}
+        >
+          <h1 className="border-b border-[#F3E8DC] px-5 py-4 text-xl font-extrabold text-[#111111]">Messages</h1>
+          <div className="flex-1 overflow-y-auto">
+            {listErr && (
+              <div className="p-4">
+                <Notice error={listErr.error} needsSetup={listErr.needsSetup} />
+              </div>
+            )}
+            {!listErr && list === null && (
+              <p className="flex items-center gap-2 p-5 text-sm text-[#4A433D]">
+                <Loader2 size={14} className="animate-spin" /> Loading…
+              </p>
+            )}
+            {list?.length === 0 && (
+              <p className="p-5 text-sm text-[#4A433D]">
+                No conversations yet.{' '}
+                <Link href="/discover" className="font-semibold text-[#E9560A]">
+                  Find a match
+                </Link>{' '}
+                to start chatting.
+              </p>
+            )}
+            {list?.map((m) => (
+              <Link
+                key={m.matchId}
+                href={`/messages/${m.matchId}`}
+                className={cn(
+                  'flex items-center gap-3 border-b border-[#F7EEE3] px-4 py-3 transition hover:bg-white',
+                  m.matchId === matchId && 'bg-white'
+                )}
+              >
+                <PersonAvatar person={m.person} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className={cn('truncate text-sm text-[#111111]', m.unread ? 'font-extrabold' : 'font-semibold')}>
+                      {m.person.name}
+                    </p>
+                    <span className="shrink-0 text-[11px] text-[#78716C]">
+                      {shortTime(m.lastMessage?.createdAt ?? m.matchedAt)}
+                    </span>
+                  </div>
+                  <p className={cn('truncate text-xs', m.unread ? 'font-semibold text-[#111111]' : 'text-[#78716C]')}>
+                    {m.lastMessage ? `${m.lastMessage.fromMe ? 'You: ' : ''}${m.lastMessage.body}` : 'New match — say hi!'}
+                  </p>
+                </div>
+                {m.unread > 0 && m.matchId !== matchId && (
+                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#E9560A] px-1 text-[11px] font-bold text-white">
+                    {m.unread}
+                  </span>
+                )}
+              </Link>
+            ))}
+          </div>
+        </aside>
+
+        {/* Chat */}
+        <section className={cn('min-w-0 flex-1 flex-col', matchId ? 'flex' : 'hidden md:flex')}>
+          {matchId ? (
+            <Chat key={matchId} matchId={matchId} onActivity={loadList} />
+          ) : (
+            <div className="grid flex-1 place-items-center p-6">
+              <EmptyState
+                icon={<MessageSquare size={24} />}
+                title="Pick a conversation"
+                body="Choose a match on the left to read and send messages."
+              />
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function Chat({ matchId, onActivity }: { matchId: string; onActivity: () => void }) {
+  const supabase = useMemo(() => createClient(), []);
+  const [me, setMe] = useState('');
+  const [person, setPerson] = useState<Person | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [err, setErr] = useState<Err>(null);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sendErr, setSendErr] = useState('');
+  const bottom = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const res = await getConversation(matchId);
+      if (cancelled) return;
+      if (!res.ok) return setErr(res);
+      setMe(res.me);
+      setPerson(res.person);
+      setMessages(res.messages);
+      onActivity(); // unread counts changed
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchId]);
+
+  // Live: new messages in this chat appear without reloading.
+  useEffect(() => {
+    if (!me) return;
+    const channel = supabase
+      .channel(`chat-${matchId}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'messages', filter: `match_id=eq.${matchId}` },
+        (payload) => {
+          const r = payload.new as RealtimeRow;
+          setMessages((list) =>
+            list.some((m) => m.id === r.id)
+              ? list
+              : [...list, { id: r.id, matchId: r.match_id, senderId: r.sender_id, body: r.body, createdAt: r.created_at, readAt: r.read_at }]
+          );
+          if (r.sender_id !== me) void markRead(matchId).then(onActivity);
+        }
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [supabase, matchId, me, onActivity]);
+
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: 'end' });
+  }, [messages.length]);
+
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = draft.trim();
+    if (!text || sending) return;
+    setSending(true);
+    setSendErr('');
+    const res = await sendMessage(matchId, text);
+    setSending(false);
+    if (!res.ok) return setSendErr(res.error);
+    setDraft('');
+    setMessages((list) => (list.some((m) => m.id === res.message.id) ? list : [...list, res.message]));
+    onActivity();
+  };
+
+  if (err) {
+    return (
+      <div className="space-y-4 p-6">
+        <Link href="/messages" className="inline-flex items-center gap-1 text-sm font-semibold text-[#E9560A]">
+          <ArrowLeft size={14} /> All messages
+        </Link>
+        <Notice error={err.error} needsSetup={err.needsSetup} />
+      </div>
+    );
+  }
+
+  if (!person) {
+    return (
+      <p className="flex items-center gap-2 p-6 text-sm text-[#4A433D]">
+        <Loader2 size={14} className="animate-spin" /> Loading chat…
+      </p>
+    );
+  }
+
+  let lastDay = '';
+
+  return (
+    <>
+      <header className="flex items-center gap-3 border-b border-[#F3E8DC] bg-white px-4 py-3">
+        <Link href="/messages" aria-label="All messages" className="text-[#4A433D] md:hidden">
+          <ArrowLeft size={18} />
+        </Link>
+        <PersonAvatar person={person} size="sm" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-bold text-[#111111]">{person.name}</p>
+          <p className="truncate text-xs text-[#78716C]">
+            {person.score !== null ? `${person.score}% match · ` : ''}
+            {person.city}
+          </p>
+        </div>
+        <Link
+          href={`/people/${person.userId}`}
+          className="rounded-lg border border-[#E2D9CE] px-3 py-1.5 text-xs font-semibold text-[#111111] hover:bg-[#FDF8F2]"
+        >
+          View profile
+        </Link>
+      </header>
+
+      <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4">
+        {messages.length === 0 && (
+          <p className="mx-auto mt-10 max-w-xs text-center text-sm text-[#78716C]">
+            You matched with {person.name}. Break the ice: ask about their ideal move-in date or house rules.
+          </p>
+        )}
+        {messages.map((m) => {
+          const mine = m.senderId === me;
+          const day = dayLabel(m.createdAt);
+          const showDay = day !== lastDay;
+          lastDay = day;
+          return (
+            <div key={m.id}>
+              {showDay && (
+                <p className="my-3 text-center text-[11px] font-semibold uppercase tracking-wide text-[#A8A29E]">{day}</p>
+              )}
+              <div className={cn('flex', mine ? 'justify-end' : 'justify-start')}>
+                <div
+                  className={cn(
+                    'max-w-[78%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm shadow-sm',
+                    mine ? 'rounded-br-md bg-[#F55D0B] text-white' : 'rounded-bl-md bg-white text-[#111111] ring-1 ring-[#F3E8DC]'
+                  )}
+                >
+                  {m.body}
+                  <span className={cn('ml-2 align-bottom text-[10px]', mine ? 'text-white/75' : 'text-[#A8A29E]')}>
+                    {clockTime(m.createdAt)}
+                    {mine && m.readAt ? ' · Seen' : ''}
+                  </span>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        <div ref={bottom} />
+      </div>
+
+      <form onSubmit={send} className="border-t border-[#F3E8DC] bg-white p-3">
+        {sendErr && <p className="mb-2 text-xs font-semibold text-rose-700">{sendErr}</p>}
+        <div className="flex items-end gap-2">
+          <textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                void send(e);
+              }
+            }}
+            rows={1}
+            maxLength={2000}
+            placeholder={`Message ${person.name}…`}
+            aria-label="Message"
+            className="max-h-32 min-h-10 flex-1 resize-none rounded-xl border border-[#E2D9CE] bg-[#FDFAF5] px-3 py-2.5 text-sm outline-none focus:border-[#E9560A]"
+          />
+          <button
+            type="submit"
+            disabled={!draft.trim() || sending}
+            aria-label="Send"
+            className="grid h-10 w-10 place-items-center rounded-xl bg-[#F55D0B] text-white transition hover:bg-[#D94C07] disabled:opacity-40"
+          >
+            {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+          </button>
+        </div>
+      </form>
+    </>
+  );
+}

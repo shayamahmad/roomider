@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { ArrowRight } from 'lucide-react';
 import { getGreeting } from '@/lib/greeting';
@@ -26,9 +27,12 @@ export default function Greeting() {
           {`${greeting}, ${firstName}!`} <span aria-hidden>👋</span>
         </h1>
         <p className="mt-1 text-sm font-medium text-[#4A433D]">Find your ideal roommate today.</p>
-        <button className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#F55D0B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#D94C07]">
+        <Link
+          href="/discover"
+          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#F55D0B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#D94C07]"
+        >
           Explore Matches <ArrowRight size={16} />
-        </button>
+        </Link>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img

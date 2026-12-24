@@ -24,7 +24,7 @@ import { useRoomider } from '@/context/RoomiderContext';
 import { calculateCompatibility } from '@/lib/compatibility';
 import { INTENT_LABELS, SLEEP_LABELS } from '@/lib/utils';
 
-export default function HomePage() {
+export default function LandingPage() {
   const {
     countryCode,
     setCountryCode,
