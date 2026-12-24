@@ -1,8 +1,0 @@
-{
-  "/auth/callback/route": "app/auth/callback/route.js",
-  "/(customer)/page": "app/(customer)/page.js",
-  "/(customer)/sign-in/[[...sign-in]]/page": "app/(customer)/sign-in/[[...sign-in]]/page.js",
-  "/(customer)/sign-up/[[...sign-up]]/page": "app/(customer)/sign-up/[[...sign-up]]/page.js",
-  "/dashboard/page": "app/dashboard/page.js",
-  "/(customer)/profile/page": "app/(customer)/profile/page.js"
-}
