@@ -10,7 +10,7 @@ import {
   sendWorkEmailOtp,
   setLocalCheckConsent,
   verifyWorkEmailOtp,
-} from '@/app/actions/trust';
+} from '@/actions/trust';
 import {
   EMPTY_TRUST,
   ID_TYPES,

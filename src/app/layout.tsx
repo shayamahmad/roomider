@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
 import type { User } from '@supabase/supabase-js';
-// @ts-ignore Next.js resolves and processes global CSS imports.
-import '../app/styles/globals.css';
+import './globals.css';
 
 import { RoomiderProvider } from '@/context/RoomiderContext';
 import { AppHeader } from '@/components/layout/AppHeader';
-import AppShell from '@/components/AppShell';
+import AppShell from '@/components/layout/AppShell';
 import { AuthProvider } from '@/components/auth/AuthProvider';
 import { createClient } from '@/lib/supabase/server';
 

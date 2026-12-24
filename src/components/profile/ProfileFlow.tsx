@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { getMyProfile, saveMyProfile } from '@/app/actions/profile';
+import { getMyProfile, saveMyProfile } from '@/actions/profile';
 import { useRoomider } from '@/context/RoomiderContext';
-import { getTrustStatus } from '@/app/actions/trust';
+import { getTrustStatus } from '@/actions/trust';
 import type { RoomPhoto } from '@/types/profile-db';
 import type { TrustStatus } from '@/types/trust';
 import ProfileWizard from './ProfileWizard';

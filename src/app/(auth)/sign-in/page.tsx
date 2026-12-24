@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import AuthForm from '@/components/auth/AuthForm';
-import { safeNext } from '@/lib/auth-redirect';
+import { safeNext } from '@/lib/auth/redirect';
 import { getCurrentUser } from '@/lib/supabase/session';
 
 export default async function SignInPage({

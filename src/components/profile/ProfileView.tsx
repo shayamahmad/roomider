@@ -15,7 +15,7 @@ import { Badge, Card } from '@/components/ui/primitives';
 import { formatMoney } from '@/config/countries';
 import { useRoomider } from '@/context/RoomiderContext';
 import { INTENT_LABELS, SLEEP_LABELS } from '@/lib/utils';
-import { deleteRoomPhoto, uploadProfileImage } from '@/app/actions/profile';
+import { deleteRoomPhoto, uploadProfileImage } from '@/actions/profile';
 import { compressImage } from '@/lib/image-compress';
 import type { RoomPhoto } from '@/types/profile-db';
 import type { TrustStatus } from '@/types/trust';

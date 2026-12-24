@@ -1,5 +1,5 @@
 import { Flame, MapPin } from 'lucide-react';
-import type { DashboardMatch } from '@/lib/dashboard/matches';
+import type { DashboardMatch } from '@/data/dashboardMatches';
 
 export default function MatchCard({ match }: { match: DashboardMatch }) {
   const initials = match.name.split(' ').map((n) => n[0]).join('');

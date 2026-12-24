@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
-import { avatarOf, displayNameOf, firstNameOf } from '@/lib/auth-user';
+import { avatarOf, displayNameOf, firstNameOf } from '@/lib/auth/user';
 
 type AuthValue = {
   user: User | null;

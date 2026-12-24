@@ -5,7 +5,7 @@ import {
   recordSwipeAction,
   scheduleMeetupAction,
   sendMatchMessageAction,
-} from '@/app/actions/roomider';
+} from '@/actions/roomider';
 import { COUNTRY_CONFIGS, CountryConfig } from '@/config/countries';
 import { DEFAULT_USER_BY_COUNTRY, SEED_CANDIDATES } from '@/data/seedProfiles';
 import { calculateCompatibility } from '@/lib/compatibility';

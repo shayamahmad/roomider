@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/components/auth/AuthProvider';
-import Sidebar from '@/components/dashboard/Sidebar';
+import Sidebar from '@/components/layout/Sidebar';
 
 // Pages that should never show the sidebar.
 const NO_SIDEBAR = ['/sign-in', '/sign-up', '/auth'];

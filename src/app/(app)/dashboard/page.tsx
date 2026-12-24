@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import Greeting from '@/components/dashboard/Greeting';
 import MatchCard from '@/components/dashboard/MatchCard';
-import { dashboardMatches } from '@/lib/dashboard/matches';
+import { dashboardMatches } from '@/data/dashboardMatches';
 import { requireUser } from '@/lib/supabase/session';
 
 export default async function DashboardPage() {

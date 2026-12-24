@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { ArrowRight } from 'lucide-react';
-import { getGreeting } from '@/lib/dashboard/greeting';
+import { getGreeting } from '@/lib/greeting';
 
 export default function Greeting() {
   const { firstName: authFirstName } = useAuth();

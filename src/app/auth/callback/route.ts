@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { safeNext } from '@/lib/auth-redirect';
+import { safeNext } from '@/lib/auth/redirect';
 import { createClient } from '@/lib/supabase/server';
 
 // Google and email-confirmation links come back here with a one-time code.
