@@ -27,7 +27,7 @@ const btnCls =
   'inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#171412] px-4 py-2 text-xs font-bold text-white hover:bg-[#E85D3F] disabled:opacity-60';
 const linkBtnCls = 'text-[11px] font-bold text-[#E85D3F] hover:underline';
 
-export default function TrustCenter({ onChange }: { onChange?: (t: TrustStatus) => void }) {
+export function TrustCenter({ onChange }: { onChange?: (t: TrustStatus) => void }) {
   const { countryConfig } = useRoomider();
   const labels = countryConfig.verificationLabels;
 
@@ -357,6 +357,10 @@ export default function TrustCenter({ onChange }: { onChange?: (t: TrustStatus) 
     </div>
   );
 }
+
+// Default export too, so both `import TrustCenter from './TrustCenter'`
+// and `import { TrustCenter } from './TrustCenter'` work.
+export default TrustCenter;
 
 function TrustCard({
   title,

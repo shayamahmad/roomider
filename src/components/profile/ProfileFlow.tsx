@@ -98,6 +98,14 @@ export default function ProfileFlow() {
     setNotice(res.ok ? '' : `Could not save to the database: ${res.error}`);
   };
 
+  // "Next Step" on steps 1-4: save a draft to Supabase so nothing is lost.
+  // The profile is only marked as finished by the final submit below.
+  const handleSaveStep = async (): Promise<string | void> => {
+    if (!user) return;
+    const res = await saveMyProfile(userProfile, countryCode);
+    if (!res.ok) return res.error;
+  };
+
   // Final "Submit & Save Profile" click. Returns an error message, or nothing on success.
   const handleSubmit = async (): Promise<string | void> => {
     const res = await saveMyProfile(userProfile, countryCode);
@@ -158,6 +166,7 @@ export default function ProfileFlow() {
         isEditing={isEditing}
         initialStep={isEditing ? editStep : 0}
         onSubmit={handleSubmit}
+        onSaveStep={handleSaveStep}
         onCancel={isEditing ? cancelEdit : undefined}
       />
     );

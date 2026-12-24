@@ -12,7 +12,7 @@ import {
 import { Badge, Card } from '@/components/ui/primitives';
 import { COUNTRY_LIST, formatMoney } from '@/config/countries';
 import { useRoomider } from '@/context/RoomiderContext';
-import TrustCenter from './TrustCenter';
+import { TrustCenter } from './TrustCenter';
 import type { TrustStatus } from '@/types/trust';
 import {
   CHORE_LABELS,
@@ -61,6 +61,9 @@ type WizardProps = {
   onCancel?: () => void;
   /** which step to open first (0-4). 4 = Trust Center */
   initialStep?: number;
+  /** called when "Next Step" is pressed on steps 1-4; saves the answers to Supabase.
+   *  Return an error message to stay on the step, or nothing on success. */
+  onSaveStep?: () => Promise<string | void> | string | void;
 };
 
 export default function ProfileWizard({
@@ -68,6 +71,7 @@ export default function ProfileWizard({
   onSubmit,
   onCancel,
   initialStep = 0,
+  onSaveStep,
 }: WizardProps) {
   const {
     countryCode,
@@ -110,6 +114,27 @@ export default function ProfileWizard({
         localCheck: t.localCheck.done,
       },
     } as typeof userProfile);
+  };
+
+  // Steps 1-4: save the answers to Supabase, then go to the next step.
+  const handleNext = async () => {
+    if (onSaveStep && step <= 3) {
+      setSaving(true);
+      setSaveError('');
+      try {
+        const err = await onSaveStep();
+        if (typeof err === 'string' && err) {
+          setSaveError(err);
+          return;
+        }
+      } catch {
+        setSaveError('Could not save this step. Please try again.');
+        return;
+      } finally {
+        setSaving(false);
+      }
+    }
+    setStep((s) => Math.min(STEPS.length - 1, s + 1));
   };
 
   const handleFinish = async () => {
@@ -696,10 +721,11 @@ export default function ProfileWizard({
           {step < STEPS.length - 1 ? (
             <button
               type="button"
-              onClick={() => setStep((s) => s + 1)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#171412] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#E85D3F]"
+              disabled={saving}
+              onClick={handleNext}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#171412] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#E85D3F] disabled:opacity-60"
             >
-              <span>Next Step</span>
+              <span>{saving ? 'Saving…' : 'Next Step'}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           ) : (
@@ -717,7 +743,7 @@ export default function ProfileWizard({
 
         {saveError && (
           <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-900">
-            Could not save your profile: {saveError}
+            Could not save: {saveError}
           </p>
         )}
       </Card>

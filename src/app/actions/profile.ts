@@ -1,7 +1,6 @@
 'use server';
 
-import { auth } from '@clerk/nextjs/server';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 import type { LoadResult, SaveResult, UploadResult } from '@/types/profile-db';
 
 const BUCKET = 'roomider-images';
@@ -13,26 +12,29 @@ const EXT: Record<string, string> = {
   'image/webp': 'webp',
 };
 
-async function requireUserId(): Promise<string> {
-  const { userId } = await auth();
-  if (!userId) throw new Error('Please sign in first.');
-  return userId;
+/** The logged-in user's id plus a Supabase client that acts as that user (RLS applies). */
+async function requireUser() {
+  const sb = await createClient();
+  const { data, error } = await sb.auth.getUser();
+  if (error || !data.user) throw new Error('Please sign in first.');
+  return { sb, userId: data.user.id };
 }
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 const str = (v: unknown) => (typeof v === 'string' ? v : null);
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null);
+const list = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : null);
+const json = (v: unknown) => (v && typeof v === 'object' ? v : null);
 
 /** Load the signed-in user's saved profile, avatar and room photos. */
 export async function getMyProfile(): Promise<LoadResult> {
   try {
-    const userId = await requireUserId();
-    const sb = supabaseAdmin();
+    const { sb, userId } = await requireUser();
 
     const { data: row, error } = await sb
       .from('profiles')
       .select('data, avatar_url, onboarding_completed')
-      .eq('clerk_user_id', userId)
+      .eq('user_id', userId)
       .maybeSingle();
     if (error) return { ok: false, error: error.message };
 
@@ -43,7 +45,7 @@ export async function getMyProfile(): Promise<LoadResult> {
     const { data: photos, error: photoErr } = await sb
       .from('room_photos')
       .select('id, label, url')
-      .eq('clerk_user_id', userId)
+      .eq('user_id', userId)
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: true });
     if (photoErr) return { ok: false, error: photoErr.message };
@@ -62,13 +64,12 @@ export async function getMyProfile(): Promise<LoadResult> {
 /** Create or update the signed-in user's profile (the whole object is stored). */
 export async function saveMyProfile(profile: object, countryCode: string): Promise<SaveResult> {
   try {
-    const userId = await requireUserId();
+    const { sb, userId } = await requireUser();
     const p = profile as Record<string, unknown>;
-    const sb = supabaseAdmin();
 
     const { error } = await sb.from('profiles').upsert(
       {
-        clerk_user_id: userId,
+        user_id: userId,
         name: str(p.name),
         age: num(p.age),
         city: str(p.city),
@@ -77,10 +78,27 @@ export async function saveMyProfile(profile: object, countryCode: string): Promi
         bio: str(p.bio),
         budget_min: num(p.budgetMin),
         budget_max: num(p.budgetMax),
+        // step 1 extras
+        preferred_room: str(p.preferredRoom),
+        neighborhoods: list(p.neighborhoods),
+        // step 2: core habits
+        cleanliness_level: num(p.cleanlinessLevel),
+        sleep_schedule: str(p.sleepSchedule),
+        guest_frequency: str(p.guestFrequency),
+        smoking_policy: str(p.smokingPolicy),
+        pet_policy: str(p.petPolicy),
+        work_schedule: str(p.workSchedule),
+        expense_style: str(p.expenseStyle),
+        chore_style: str(p.choreStyle),
+        // step 3: local norms
+        country_habits: json(p.countryHabits),
+        // step 4: prompts & vibe
+        prompts: json(p.prompts),
+        audio_bio_note: str(p.audioBioNote),
         data: p, // every field of the profile, exactly as the app uses it
         onboarding_completed: true,
       },
-      { onConflict: 'clerk_user_id' }
+      { onConflict: 'user_id' }
     );
     if (error) return { ok: false, error: error.message };
     return { ok: true };
@@ -95,7 +113,7 @@ export async function saveMyProfile(profile: object, countryCode: string): Promi
  */
 export async function uploadProfileImage(formData: FormData): Promise<UploadResult> {
   try {
-    const userId = await requireUserId();
+    const { sb, userId } = await requireUser();
     const file = formData.get('file');
     const kind = formData.get('kind');
 
@@ -104,13 +122,11 @@ export async function uploadProfileImage(formData: FormData): Promise<UploadResu
     if (!EXT[file.type]) return { ok: false, error: 'Please upload a JPG, PNG or WebP image.' };
     if (file.size > MAX_BYTES) return { ok: false, error: 'Image is too large (max 5 MB).' };
 
-    const sb = supabaseAdmin();
-
     // Profile row must exist (it is created when the 5 steps are submitted).
     const { data: profileRow, error: profileErr } = await sb
       .from('profiles')
-      .select('clerk_user_id, avatar_path')
-      .eq('clerk_user_id', userId)
+      .select('user_id, avatar_path')
+      .eq('user_id', userId)
       .maybeSingle();
     if (profileErr) return { ok: false, error: profileErr.message };
     if (!profileRow) return { ok: false, error: 'Please finish and submit your profile first.' };
@@ -119,7 +135,7 @@ export async function uploadProfileImage(formData: FormData): Promise<UploadResu
       const { count } = await sb
         .from('room_photos')
         .select('id', { count: 'exact', head: true })
-        .eq('clerk_user_id', userId);
+        .eq('user_id', userId);
       if ((count ?? 0) >= MAX_ROOM_PHOTOS) {
         return { ok: false, error: `You can add up to ${MAX_ROOM_PHOTOS} room photos.` };
       }
@@ -139,7 +155,7 @@ export async function uploadProfileImage(formData: FormData): Promise<UploadResu
       const { error } = await sb
         .from('profiles')
         .update({ avatar_url: url, avatar_path: path })
-        .eq('clerk_user_id', userId);
+        .eq('user_id', userId);
       if (error) {
         await sb.storage.from(BUCKET).remove([path]);
         return { ok: false, error: error.message };
@@ -156,11 +172,11 @@ export async function uploadProfileImage(formData: FormData): Promise<UploadResu
     const { count: existing } = await sb
       .from('room_photos')
       .select('id', { count: 'exact', head: true })
-      .eq('clerk_user_id', userId);
+      .eq('user_id', userId);
 
     const { data: inserted, error: insertErr } = await sb
       .from('room_photos')
-      .insert({ clerk_user_id: userId, label, url, path, sort_order: existing ?? 0 })
+      .insert({ user_id: userId, label, url, path, sort_order: existing ?? 0 })
       .select('id, label, url')
       .single();
     if (insertErr || !inserted) {
@@ -177,14 +193,13 @@ export async function uploadProfileImage(formData: FormData): Promise<UploadResu
 /** Delete one of the signed-in user's room photos (file and database row). */
 export async function deleteRoomPhoto(id: string): Promise<SaveResult> {
   try {
-    const userId = await requireUserId();
-    const sb = supabaseAdmin();
+    const { sb, userId } = await requireUser();
 
     const { data: row, error } = await sb
       .from('room_photos')
       .select('path')
       .eq('id', id)
-      .eq('clerk_user_id', userId)
+      .eq('user_id', userId)
       .maybeSingle();
     if (error) return { ok: false, error: error.message };
     if (!row) return { ok: false, error: 'Photo not found.' };
@@ -194,7 +209,7 @@ export async function deleteRoomPhoto(id: string): Promise<SaveResult> {
       .from('room_photos')
       .delete()
       .eq('id', id)
-      .eq('clerk_user_id', userId);
+      .eq('user_id', userId);
     if (delErr) return { ok: false, error: delErr.message };
     return { ok: true };
   } catch (e) {
