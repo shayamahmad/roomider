@@ -82,3 +82,43 @@ export type RoommateConnection = {
   endedAt: string | null;
   endedByMe: boolean;
 };
+
+/** One roommate chat in the chat list. */
+export type RoommateChat = {
+  connectionId: string;
+  ended: boolean;
+  other: { userId: string; name: string; avatarUrl: string | null };
+  last: {
+    body: string | null;
+    deleted: boolean;
+    fromMe: boolean;
+    at: string;
+    delivered: boolean;
+    read: boolean;
+  } | null;
+  unread: number;
+  connectedAt: string | null;
+};
+
+/** A message in a private roommate chat. */
+export type RoommateMessage = {
+  id: string;
+  connectionId: string;
+  senderId: string;
+  body: string | null; // null once deleted
+  replyTo: string | null;
+  reactions: Record<string, string>; // user id → emoji
+  createdAt: string;
+  deliveredAt: string | null;
+  readAt: string | null;
+  deletedAt: string | null;
+};
+
+export type RoommatePeer = {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  city: string | null;
+  ended: boolean;
+  lastSeenAt: string | null;
+};

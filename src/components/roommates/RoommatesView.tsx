@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   Check,
   Copy,
@@ -9,6 +10,7 @@ import {
   Inbox,
   KeyRound,
   Loader2,
+  MessageCircle,
   RefreshCw,
   Send,
   Share2,
@@ -70,7 +72,14 @@ export default function RoommatesView() {
       <PageTitle
         title="Private Roommates"
         subtitle="Already found your roommate? Swap private codes to register as roommates — no public matching needed."
-      />
+      >
+        <Link
+          href="/roommates/chat"
+          className="flex items-center gap-2 rounded-xl bg-[#00A884] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#008F6F]"
+        >
+          <MessageCircle size={16} /> Roommate chats
+        </Link>
+      </PageTitle>
 
       {err && <Notice error={err.error} needsSetup={err.needsSetup} />}
 
@@ -451,6 +460,12 @@ function RoommateCard({ c, onDone }: { c: RoommateConnection; onDone: () => Prom
           <dd className="font-mono-num font-semibold text-[#111111]">{c.id.slice(0, 8).toUpperCase()}</dd>
         </div>
       </dl>
+      <Link
+        href={`/roommates/chat/${c.id}`}
+        className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-[#00A884] py-2.5 text-sm font-bold text-white transition hover:bg-[#008F6F]"
+      >
+        <MessageCircle size={16} /> Message {c.other?.name?.split(' ')[0] ?? 'roommate'}
+      </Link>
       <div className="mt-3 flex items-center justify-between gap-2">
         <p className="text-[11px] text-[#78716C]">
           {c.direction === 'outgoing' ? 'You sent the request' : 'They sent the request'} · both agreed
