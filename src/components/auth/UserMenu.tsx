@@ -3,7 +3,17 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { Bell, Heart, LayoutDashboard, LogOut, MessageSquare, Search, Settings, User as UserIcon } from 'lucide-react';
+import {
+  Bell,
+  Heart,
+  KeyRound,
+  LayoutDashboard,
+  LogOut,
+  MessageSquare,
+  Search,
+  Settings,
+  User as UserIcon,
+} from 'lucide-react';
 import { useAuth } from './AuthProvider';
 
 const MENU = [
@@ -12,6 +22,7 @@ const MENU = [
   { href: '/matches', label: 'My Matches', icon: Heart },
   { href: '/messages', label: 'Messages', icon: MessageSquare },
   { href: '/notifications', label: 'Notifications', icon: Bell },
+  { href: '/roommates', label: 'Private Roommates', icon: KeyRound },
   { href: '/profile', label: 'My Profile', icon: UserIcon },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];

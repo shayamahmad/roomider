@@ -58,7 +58,7 @@ export type ChatMessage = {
 
 export type NotificationItem = {
   id: string;
-  type: 'match' | 'message' | 'like' | 'system' | 'call';
+  type: 'match' | 'message' | 'like' | 'system' | 'call' | 'roommate';
   title: string;
   body: string;
   link: string | null;
@@ -66,6 +66,19 @@ export type NotificationItem = {
   readAt: string | null;
 };
 
-export type NavCounts = { unreadMessages: number; unreadNotifications: number };
+export type NavCounts = { unreadMessages: number; unreadNotifications: number; pendingRoommates: number };
 
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: string; needsSetup?: boolean };
+
+/** A private roommate connection made with roommate codes. Visible only to the two people in it. */
+export type RoommateConnection = {
+  id: string;
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'ended';
+  direction: 'incoming' | 'outgoing';
+  /** Hidden (null) until the other person has agreed to connect. */
+  other: { userId: string; name: string; avatarUrl: string | null; city: string | null } | null;
+  createdAt: string;
+  respondedAt: string | null;
+  endedAt: string | null;
+  endedByMe: boolean;
+};

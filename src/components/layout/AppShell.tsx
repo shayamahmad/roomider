@@ -16,7 +16,7 @@ import CallProvider from '@/components/calls/CallProvider';
 // --bottom-nav holds the tab bar's height, so full-height pages (Messages) can size themselves.
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [counts, setCounts] = useState<NavCounts>({ unreadMessages: 0, unreadNotifications: 0 });
+  const [counts, setCounts] = useState<NavCounts>({ unreadMessages: 0, unreadNotifications: 0, pendingRoommates: 0 });
 
   // Refresh unread badges on every page change and every 30 seconds.
   useEffect(() => {

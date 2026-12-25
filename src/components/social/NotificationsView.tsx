@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, CheckCheck, Heart, Info, Loader2, MessageSquare, PhoneMissed, X } from 'lucide-react';
+import { Bell, CheckCheck, Heart, Info, KeyRound, Loader2, MessageSquare, PhoneMissed, X } from 'lucide-react';
 import {
   deleteNotification,
   getNotifications,
@@ -17,7 +17,14 @@ import { cn } from '@/lib/utils';
 import type { NotificationItem } from '@/types/social';
 import Notice, { EmptyState, PageTitle } from './Notice';
 
-const ICONS = { match: Heart, message: MessageSquare, like: Heart, system: Info, call: PhoneMissed } as const;
+const ICONS = {
+  match: Heart,
+  message: MessageSquare,
+  like: Heart,
+  system: Info,
+  call: PhoneMissed,
+  roommate: KeyRound,
+} as const;
 
 export default function NotificationsView() {
   const router = useRouter();

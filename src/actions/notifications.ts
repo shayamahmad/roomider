@@ -86,23 +86,17 @@ export async function deleteNotification(id: string): Promise<Result<object>> {
 export async function getNavCounts(): Promise<NavCounts> {
   try {
     const { sb, userId } = await getAuthed();
-    const [msgs, notes] = await Promise.all([
-      sb
-        .from('messages')
-        .select('id', { count: 'exact', head: true })
-        .neq('sender_id', userId)
-        .is('read_at', null),
-      sb
-        .from('notifications')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', userId)
-        .is('read_at', null),
+    const [msgs, notes, roommates] = await Promise.all([
+      sb.from('messages').select('id', { count: 'exact', head: true }).neq('sender_id', userId).is('read_at', null),
+      sb.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', userId).is('read_at', null),
+      sb.rpc('pending_roommate_requests'),
     ]);
     return {
-      unreadMessages: msgs.error ? 0 : msgs.count ?? 0,
-      unreadNotifications: notes.error ? 0 : notes.count ?? 0,
+      unreadMessages: msgs.error ? 0 : (msgs.count ?? 0),
+      unreadNotifications: notes.error ? 0 : (notes.count ?? 0),
+      pendingRoommates: roommates.error ? 0 : ((roommates.data as number | null) ?? 0),
     };
   } catch {
-    return { unreadMessages: 0, unreadNotifications: 0 };
+    return { unreadMessages: 0, unreadNotifications: 0, pendingRoommates: 0 };
   }
 }

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Search, Heart, MessageSquare, Bell, User, Settings, Crown } from 'lucide-react';
+import { Home, Search, Heart, MessageSquare, Bell, User, Settings, Crown, KeyRound } from 'lucide-react';
 import type { NavCounts } from '@/types/social';
 import { cn } from '@/lib/utils';
 
@@ -14,6 +14,7 @@ const items: Item[] = [
   { label: 'My Matches', href: '/matches', icon: Heart },
   { label: 'Messages', href: '/messages', icon: MessageSquare, count: 'unreadMessages' },
   { label: 'Notifications', href: '/notifications', icon: Bell, count: 'unreadNotifications' },
+  { label: 'Private Roommates', href: '/roommates', icon: KeyRound, count: 'pendingRoommates' },
   { label: 'My Profile', href: '/profile', icon: User },
   { label: 'Settings', href: '/settings', icon: Settings },
 ];
