@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, CheckCheck, Heart, Info, Loader2, MessageSquare, X } from 'lucide-react';
+import { Bell, CheckCheck, Heart, Info, Loader2, MessageSquare, PhoneMissed, X } from 'lucide-react';
 import {
   deleteNotification,
   getNotifications,
@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 import type { NotificationItem } from '@/types/social';
 import Notice, { EmptyState, PageTitle } from './Notice';
 
-const ICONS = { match: Heart, message: MessageSquare, like: Heart, system: Info } as const;
+const ICONS = { match: Heart, message: MessageSquare, like: Heart, system: Info, call: PhoneMissed } as const;
 
 export default function NotificationsView() {
   const router = useRouter();
@@ -167,6 +167,7 @@ function Summary({ items }: { items: NotificationItem[] }) {
     { label: 'New matches', value: count('match'), icon: Heart, href: '/matches' },
     { label: 'Unread messages', value: count('message'), icon: MessageSquare, href: '/messages' },
     { label: 'New likes', value: count('like'), icon: Heart, href: '/discover' },
+    { label: 'Missed calls', value: count('call'), icon: PhoneMissed, href: '/messages' },
   ];
   return (
     <aside className="sticky top-6 hidden space-y-4 xl:block">

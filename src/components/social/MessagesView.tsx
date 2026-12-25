@@ -2,10 +2,25 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Flame, Loader2, MapPin, MessageSquare, Send, ThumbsDown, ThumbsUp } from 'lucide-react';
+import {
+  ArrowLeft,
+  Flame,
+  Loader2,
+  MapPin,
+  MessageSquare,
+  Phone,
+  PhoneIncoming,
+  PhoneMissed,
+  PhoneOutgoing,
+  Send,
+  ThumbsDown,
+  ThumbsUp,
+} from 'lucide-react';
 import { getMatches } from '@/actions/matches';
 import { getConversation, markRead, sendMessage } from '@/actions/messages';
+import { useCall } from '@/components/calls/CallProvider';
 import { COUNTRY_CONFIGS, formatMoney } from '@/config/countries';
+import { callDuration } from '@/lib/calls';
 import { createClient } from '@/lib/supabase/client';
 import { clockTime, dayLabel, shortTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
@@ -23,6 +38,17 @@ type RealtimeRow = {
   created_at: string;
   read_at: string | null;
 };
+
+type CallLog = {
+  id: string;
+  caller_id: string;
+  status: string;
+  created_at: string;
+  answered_at: string | null;
+  ended_at: string | null;
+};
+
+type TimelineItem = { kind: 'message'; at: string; m: ChatMessage } | { kind: 'call'; at: string; c: CallLog };
 
 export default function MessagesView({ matchId }: { matchId?: string }) {
   const [list, setList] = useState<MatchItem[] | null>(null);
@@ -136,7 +162,9 @@ function Chat({ matchId, onActivity }: { matchId: string; onActivity: () => void
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [sendErr, setSendErr] = useState('');
+  const [calls, setCalls] = useState<CallLog[]>([]);
   const bottom = useRef<HTMLDivElement>(null);
+  const { call, startCall } = useCall();
 
   useEffect(() => {
     let cancelled = false;
@@ -189,9 +217,48 @@ function Chat({ matchId, onActivity }: { matchId: string; onActivity: () => void
     };
   }, [supabase, matchId, me, onActivity]);
 
+  // Call history for this chat, kept live. Ignored if voice calls are not set up in the database yet.
+  useEffect(() => {
+    let alive = true;
+    const loadCalls = () =>
+      supabase
+        .from('calls')
+        .select('id, caller_id, status, created_at, answered_at, ended_at')
+        .eq('match_id', matchId)
+        .order('created_at', { ascending: false })
+        .limit(50)
+        .then(({ data, error }) => {
+          if (alive && !error) setCalls((data ?? []) as CallLog[]);
+        });
+    void loadCalls();
+    const channel = supabase
+      .channel(`chat-calls-${matchId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'calls', filter: `match_id=eq.${matchId}` },
+        () => {
+          void loadCalls();
+        },
+      )
+      .subscribe();
+    return () => {
+      alive = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [supabase, matchId]);
+
+  const timeline = useMemo<TimelineItem[]>(
+    () =>
+      [
+        ...messages.map((m) => ({ kind: 'message' as const, at: m.createdAt, m })),
+        ...calls.map((c) => ({ kind: 'call' as const, at: c.created_at, c })),
+      ].sort((a, b) => a.at.localeCompare(b.at)),
+    [messages, calls],
+  );
+
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length]);
+  }, [timeline.length]);
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -243,32 +310,56 @@ function Chat({ matchId, onActivity }: { matchId: string; onActivity: () => void
               {person.city}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => void startCall(matchId, person)}
+            disabled={!!call}
+            aria-label={`Voice call ${person.name}`}
+            title={call ? 'You are already on a call' : `Voice call ${person.name}`}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-500 text-white shadow-sm transition hover:bg-emerald-600 active:scale-95 disabled:opacity-40"
+          >
+            <Phone size={16} />
+          </button>
           <Link
             href={`/people/${person.userId}`}
-            className="rounded-lg border border-[#E2D9CE] px-3 py-1.5 text-xs font-semibold text-[#111111] hover:bg-[#FDF8F2]"
+            className="hidden rounded-lg border sm:inline-flex border-[#E2D9CE] px-3 py-1.5 text-xs font-semibold text-[#111111] hover:bg-[#FDF8F2]"
           >
             View profile
           </Link>
         </header>
 
         <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4">
-          {messages.length === 0 && (
+          {timeline.length === 0 && (
             <p className="mx-auto mt-10 max-w-xs text-center text-sm text-[#78716C]">
               You matched with {person.name}. Break the ice: ask about their ideal move-in date or house rules.
             </p>
           )}
-          {messages.map((m) => {
-            const mine = m.senderId === me;
-            const day = dayLabel(m.createdAt);
+          {timeline.map((t) => {
+            const day = dayLabel(t.at);
             const showDay = day !== lastDay;
             lastDay = day;
+            const dayLine = showDay && (
+              <p className="my-3 text-center text-[11px] font-semibold uppercase tracking-wide text-[#A8A29E]">{day}</p>
+            );
+            if (t.kind === 'call') {
+              return (
+                <div key={`call-${t.c.id}`}>
+                  {dayLine}
+                  <CallLine
+                    c={t.c}
+                    me={me}
+                    name={person.name}
+                    onCallBack={() => void startCall(matchId, person)}
+                    busy={!!call}
+                  />
+                </div>
+              );
+            }
+            const m = t.m;
+            const mine = m.senderId === me;
             return (
               <div key={m.id}>
-                {showDay && (
-                  <p className="my-3 text-center text-[11px] font-semibold uppercase tracking-wide text-[#A8A29E]">
-                    {day}
-                  </p>
-                )}
+                {dayLine}
                 <div className={cn('flex', mine ? 'justify-end' : 'justify-start')}>
                   <div
                     className={cn(
@@ -329,6 +420,73 @@ function Chat({ matchId, onActivity }: { matchId: string; onActivity: () => void
 }
 
 /** Wide screens: who you are talking to, next to the chat. */
+/** One call in the chat history: "Voice call · 3:12", "Missed voice call", … */
+function CallLine({
+  c,
+  me,
+  name,
+  onCallBack,
+  busy,
+}: {
+  c: CallLog;
+  me: string;
+  name: string;
+  onCallBack: () => void;
+  busy: boolean;
+}) {
+  const outgoing = c.caller_id === me;
+  const talked = c.answered_at && c.ended_at ? new Date(c.ended_at).getTime() - new Date(c.answered_at).getTime() : 0;
+  const missed = !c.answered_at && ['missed', 'cancelled', 'declined', 'busy', 'failed'].includes(c.status);
+
+  const text =
+    c.status === 'ringing'
+      ? outgoing
+        ? 'Calling…'
+        : `${name} is calling…`
+      : c.status === 'accepted'
+        ? 'Call in progress'
+        : c.answered_at
+          ? `Voice call · ${callDuration(talked)}`
+          : c.status === 'declined'
+            ? outgoing
+              ? `${name} declined your call`
+              : 'You declined a call'
+            : c.status === 'busy'
+              ? `${name} was on another call`
+              : c.status === 'failed'
+                ? 'Call didn’t connect'
+                : outgoing
+                  ? 'No answer'
+                  : 'Missed voice call';
+
+  const Icon = missed && !outgoing ? PhoneMissed : outgoing ? PhoneOutgoing : PhoneIncoming;
+
+  return (
+    <div className="my-2 flex justify-center">
+      <div
+        className={cn(
+          'flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold ring-1',
+          missed && !outgoing ? 'bg-rose-50 text-rose-700 ring-rose-100' : 'bg-white text-[#4A433D] ring-[#F3E8DC]',
+        )}
+      >
+        <Icon size={14} />
+        <span>{text}</span>
+        <span className="font-normal text-[#A8A29E]">{clockTime(c.created_at)}</span>
+        {missed && !outgoing && (
+          <button
+            type="button"
+            onClick={onCallBack}
+            disabled={busy}
+            className="ml-1 font-bold text-emerald-700 hover:underline disabled:opacity-40"
+          >
+            Call back
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ChatProfile({ person }: { person: Person }) {
   const config = COUNTRY_CONFIGS[person.countryCode];
   return (

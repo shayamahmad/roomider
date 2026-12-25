@@ -58,7 +58,7 @@ export type ChatMessage = {
 
 export type NotificationItem = {
   id: string;
-  type: 'match' | 'message' | 'like' | 'system';
+  type: 'match' | 'message' | 'like' | 'system' | 'call';
   title: string;
   body: string;
   link: string | null;

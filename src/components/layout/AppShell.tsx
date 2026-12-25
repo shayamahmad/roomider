@@ -7,6 +7,7 @@ import type { NavCounts } from '@/types/social';
 import Sidebar from './Sidebar';
 import { MobileBottomNav } from './MobileBottomNav';
 import { cn } from '@/lib/utils';
+import CallProvider from '@/components/calls/CallProvider';
 
 // Frame for every signed-in page, adapted to the device:
 // - phones (< 768px): full-width page with a tab bar at the bottom, in thumb reach
@@ -36,15 +37,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const inChat = /^\/messages\/[^/]+/.test(pathname);
 
   return (
-    <div
-      className={cn(
-        'flex min-h-[calc(100dvh-var(--header-h))] bg-[#FDF8F2] md:[--bottom-nav:0px]',
-        inChat ? '[--bottom-nav:0px]' : '[--bottom-nav:calc(4rem+env(safe-area-inset-bottom))]',
-      )}
-    >
-      <Sidebar counts={counts} />
-      <div className="min-w-0 flex-1 pb-[var(--bottom-nav)]">{children}</div>
-      {!inChat && <MobileBottomNav counts={counts} />}
-    </div>
+    <CallProvider>
+      <div
+        className={cn(
+          'flex min-h-[calc(100dvh-var(--header-h))] bg-[#FDF8F2] md:[--bottom-nav:0px]',
+          inChat ? '[--bottom-nav:0px]' : '[--bottom-nav:calc(4rem+env(safe-area-inset-bottom))]',
+        )}
+      >
+        <Sidebar counts={counts} />
+        <div className="min-w-0 flex-1 pb-[var(--bottom-nav)]">{children}</div>
+        {!inChat && <MobileBottomNav counts={counts} />}
+      </div>
+    </CallProvider>
   );
 }
