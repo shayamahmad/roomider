@@ -14,12 +14,8 @@ export default async function SignInPage({
   if (await getCurrentUser()) redirect(next);
 
   return (
-    <main className="grid min-h-[calc(100vh-73px)] place-items-center px-4 py-10">
-      <AuthForm
-        mode="sign-in"
-        next={next}
-        initialError={sp.error ? 'Sign-in did not finish. Please try again.' : ''}
-      />
+    <main className="grid min-h-[calc(100dvh-var(--header-h))] place-items-center px-4 py-10">
+      <AuthForm mode="sign-in" next={next} initialError={sp.error ? 'Sign-in did not finish. Please try again.' : ''} />
     </main>
   );
 }

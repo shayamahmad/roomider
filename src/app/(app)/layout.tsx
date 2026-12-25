@@ -1,12 +1,7 @@
-import Sidebar from '@/components/layout/Sidebar';
+import AppShell from '@/components/layout/AppShell';
 
-// Shell for every signed-in page: sidebar on the left, the page on the right.
+// Shell for every signed-in page: navigation that adapts to the device, the page beside or above it.
 // Each page still checks the login itself (requireUser) so it can return there after sign-in.
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-[calc(100vh-73px)] bg-[#FDF8F2]">
-      <Sidebar />
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  );
+  return <AppShell>{children}</AppShell>;
 }

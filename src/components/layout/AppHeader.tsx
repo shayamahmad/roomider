@@ -15,7 +15,7 @@ export const AppHeader: React.FC = () => {
 
   return (
     <header className="no-print sticky top-0 z-40 border-b border-[#EAE2D6] bg-[#FAF8F5]/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-[max(1rem,env(safe-area-inset-left))] sm:h-[72px] sm:gap-3 sm:px-6 lg:px-8">
         {/* Brand */}
         <Link href="/" className="group flex items-center gap-2.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#171412] text-white shadow-sm transition-transform group-hover:scale-105">
@@ -36,7 +36,7 @@ export const AppHeader: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <span
-                className="text-xl font-extrabold tracking-tight text-[#171412]"
+                className="text-lg font-extrabold tracking-tight sm:text-xl text-[#171412]"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 Roomider
@@ -45,9 +45,7 @@ export const AppHeader: React.FC = () => {
                 {countryConfig.currencyCode} · {countryConfig.defaultCity}
               </span>
             </div>
-            <p className="hidden text-[11px] font-medium text-[#6B6257] sm:block">
-              Compatibility before keys
-            </p>
+            <p className="hidden text-[11px] font-medium text-[#6B6257] sm:block">Compatibility before keys</p>
           </div>
         </Link>
 
@@ -59,7 +57,7 @@ export const AppHeader: React.FC = () => {
               aria-label="Select Country"
               value={countryCode}
               onChange={(e) => setCountryCode(e.target.value as CountryCode)}
-              className="cursor-pointer bg-transparent text-xs font-bold text-[#171412] focus:outline-none"
+              className="max-w-[4.75rem] cursor-pointer truncate bg-transparent text-xs font-bold text-[#171412] focus:outline-none sm:max-w-none"
             >
               {COUNTRY_LIST.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -75,7 +73,7 @@ export const AppHeader: React.FC = () => {
             <>
               <Link
                 href="/sign-in"
-                className="rounded-full px-3.5 py-2 text-xs font-semibold text-[#524940] transition-colors hover:bg-[#F3EDE3] hover:text-[#171412]"
+                className="hidden rounded-full px-3.5 py-2 text-xs font-semibold text-[#524940] min-[400px]:inline-flex transition-colors hover:bg-[#F3EDE3] hover:text-[#171412]"
               >
                 Sign in
               </Link>

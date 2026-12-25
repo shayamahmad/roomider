@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import type { User } from '@supabase/supabase-js';
 import './globals.css';
 
@@ -12,6 +12,15 @@ export const metadata: Metadata = {
   title: 'Roomider — Tinder Meets Hinge for Compatible Flatmates Worldwide',
   description:
     'Country-aware flatmate compatibility platform. Match on lifestyle, verify identities, and find compatible flatmates.',
+};
+
+// Fit the real screen of whatever device opens the app, including notched phones (viewport-fit=cover).
+// Pinch-zoom stays allowed for accessibility.
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#FAF8F5',
 };
 
 export default async function RootLayout({

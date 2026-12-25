@@ -196,10 +196,8 @@ export default function DiscoverDeck() {
                       </button>
                     </div>
                     <div className="flex items-center justify-between text-xs text-[#78716C]">
-                      <span>
-                        Swipe right to like, left to pass
-                        <span className="hidden sm:inline"> · or use ← → keys</span>
-                      </span>
+                      <span className="pointer-fine:hidden">Swipe right to like, left to pass</span>
+                      <span className="hidden pointer-fine:inline">Drag the card, or use ← → keys</span>
                       <span>{load.state === 'ready' ? `${load.people.length} to go` : ''}</span>
                       {last && (
                         <button
@@ -298,7 +296,7 @@ function UpNext({ people }: { people: Person[] }) {
         )}
       </section>
 
-      <section className="space-y-2 rounded-2xl bg-[#FEF3E6] p-4 text-xs text-[#4A433D] ring-1 ring-[#F6D9B8]">
+      <section className="space-y-2 rounded-2xl bg-[#FEF3E6] p-4 text-xs text-[#4A433D] ring-1 ring-[#F6D9B8] pointer-coarse:hidden">
         <p className="text-sm font-extrabold text-[#111111]">Quick keys</p>
         <p className="flex justify-between">
           <span>Like</span>

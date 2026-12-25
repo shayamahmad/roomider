@@ -1,11 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Home, Search, Heart, MessageSquare, Bell, User, Settings, Crown } from 'lucide-react';
-import { getNavCounts } from '@/actions/notifications';
 import type { NavCounts } from '@/types/social';
+import { cn } from '@/lib/utils';
 
 type Item = { label: string; href: string; icon: typeof Home; count?: keyof NavCounts };
 
@@ -19,24 +18,12 @@ const items: Item[] = [
   { label: 'Settings', href: '/settings', icon: Settings },
 ];
 
-export default function Sidebar() {
+// Tablets get an icon rail; laptops and up get the full sidebar. Phones use MobileBottomNav instead.
+export default function Sidebar({ counts }: { counts: NavCounts }) {
   const pathname = usePathname();
-  const [counts, setCounts] = useState<NavCounts>({ unreadMessages: 0, unreadNotifications: 0 });
-
-  // Refresh unread badges on every page change and every 30 seconds.
-  useEffect(() => {
-    let alive = true;
-    const update = () => getNavCounts().then((c) => alive && setCounts(c));
-    void update();
-    const id = setInterval(update, 30_000);
-    return () => {
-      alive = false;
-      clearInterval(id);
-    };
-  }, [pathname]);
 
   return (
-    <aside className="hidden w-60 shrink-0 flex-col bg-[#151413] p-4 text-[#D6D3D1] md:flex">
+    <aside className="sticky top-[var(--header-h)] hidden h-[calc(100dvh-var(--header-h))] w-20 shrink-0 flex-col overflow-y-auto bg-[#151413] p-3 text-[#D6D3D1] md:flex lg:w-60 lg:p-4">
       <nav className="flex flex-col gap-1 pt-2">
         {items.map(({ label, href, icon: Icon, count }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
@@ -45,15 +32,18 @@ export default function Sidebar() {
             <Link
               key={href}
               href={href}
+              title={label}
+              aria-label={label}
               aria-current={active ? 'page' : undefined}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
-                active ? 'bg-[#E9560A] text-white' : 'hover:bg-white/10 hover:text-white'
-              }`}
+              className={cn(
+                'relative flex items-center justify-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold transition lg:justify-start lg:py-2.5',
+                active ? 'bg-[#E9560A] text-white' : 'hover:bg-white/10 hover:text-white',
+              )}
             >
-              <Icon size={18} />
-              <span className="flex-1">{label}</span>
+              <Icon size={20} className="shrink-0 lg:size-[18px]" />
+              <span className="hidden flex-1 lg:inline">{label}</span>
               {badge ? (
-                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#EF2B2B] px-1 text-[11px] font-bold text-white">
+                <span className="absolute top-1 right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#EF2B2B] px-1 text-[11px] font-bold text-white lg:static">
                   {badge > 99 ? '99+' : badge}
                 </span>
               ) : null}
@@ -62,10 +52,16 @@ export default function Sidebar() {
         })}
       </nav>
 
-      <div className="mt-auto rounded-xl bg-[#262623] p-4">
+      <div className="mt-auto hidden rounded-xl bg-[#262623] p-4 lg:block">
         <Crown size={22} className="text-[#F5B524]" />
         <p className="mt-2 text-sm font-bold text-white">Upgrade to Pro</p>
         <p className="text-xs text-[#A8A29E]">Unlock premium features!</p>
+      </div>
+      <div
+        className="mx-auto mt-auto grid h-11 w-11 place-items-center rounded-xl bg-[#262623] lg:hidden"
+        title="Upgrade to Pro"
+      >
+        <Crown size={20} className="text-[#F5B524]" />
       </div>
     </aside>
   );

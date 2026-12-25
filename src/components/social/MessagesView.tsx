@@ -43,7 +43,7 @@ export default function MessagesView({ matchId }: { matchId?: string }) {
   }, [loadList]);
 
   return (
-    <main className="h-[calc(100vh-73px)] p-0 md:p-4 lg:p-6">
+    <main className="h-[calc(100dvh-var(--header-h)-var(--bottom-nav,0px))] p-0 md:p-4 lg:p-6">
       <div className="flex h-full overflow-hidden bg-[#FEF9F4] ring-1 ring-[#F3E8DC] md:rounded-2xl">
         {/* Conversation list */}
         <aside
@@ -291,7 +291,10 @@ function Chat({ matchId, onActivity }: { matchId: string; onActivity: () => void
           <div ref={bottom} />
         </div>
 
-        <form onSubmit={send} className="border-t border-[#F3E8DC] bg-white p-3">
+        <form
+          onSubmit={send}
+          className="border-t border-[#F3E8DC] bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        >
           {sendErr && <p className="mb-2 text-xs font-semibold text-rose-700">{sendErr}</p>}
           <div className="flex items-end gap-2">
             <textarea
