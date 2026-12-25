@@ -17,6 +17,7 @@ import {
   Loader2,
   Lock,
   Phone,
+  Video,
   Reply,
   Search,
   Send,
@@ -482,7 +483,7 @@ function Chat({ connectionId, onActivity }: { connectionId: string; onActivity: 
     const loadCalls = () =>
       supabase
         .from('calls')
-        .select('id, caller_id, status, created_at, answered_at, ended_at')
+        .select('id, caller_id, status, created_at, answered_at, ended_at, kind')
         .eq('connection_id', connectionId)
         .order('created_at', { ascending: false })
         .limit(50)
@@ -647,7 +648,7 @@ function Chat({ connectionId, onActivity }: { connectionId: string; onActivity: 
     city: peer.city ?? '',
     score: null,
   };
-  const callRoommate = () => void startCall({ kind: 'roommate', id: connectionId }, callPeer);
+  const callRoommate = (video = false) => void startCall({ kind: 'roommate', id: connectionId }, callPeer, { video });
   type Item = { kind: 'message'; at: string; m: Msg } | { kind: 'call'; at: string; c: CallLog };
   const timeline: Item[] = [
     ...messages.map((m) => ({ kind: 'message' as const, at: m.createdAt, m })),
@@ -682,7 +683,19 @@ function Chat({ connectionId, onActivity }: { connectionId: string; onActivity: 
         {!peer.ended && (
           <button
             type="button"
-            onClick={callRoommate}
+            onClick={() => callRoommate(true)}
+            disabled={!!call}
+            aria-label={`Video call ${peer.name}`}
+            title={call ? 'You are already on a call' : `Video call ${peer.name}`}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[#54656F] transition hover:bg-white active:scale-95 disabled:opacity-40"
+          >
+            <Video size={22} />
+          </button>
+        )}
+        {!peer.ended && (
+          <button
+            type="button"
+            onClick={() => callRoommate()}
             disabled={!!call}
             aria-label={`Voice call ${peer.name}`}
             title={call ? 'You are already on a call' : `Voice call ${peer.name}`}
@@ -731,7 +744,7 @@ function Chat({ connectionId, onActivity }: { connectionId: string; onActivity: 
                   me={me}
                   name={peer.name}
                   busy={!!call || peer.ended}
-                  onCallBack={callRoommate}
+                  onCallBack={(video) => callRoommate(video)}
                   look="whatsapp"
                 />
               </Fragment>

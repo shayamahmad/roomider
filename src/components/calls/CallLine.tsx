@@ -1,6 +1,6 @@
 'use client';
 
-import { PhoneIncoming, PhoneMissed, PhoneOutgoing } from 'lucide-react';
+import { PhoneIncoming, PhoneMissed, PhoneOutgoing, Video, VideoOff } from 'lucide-react';
 import { callDuration } from '@/lib/calls';
 import { clockTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
@@ -13,6 +13,8 @@ export type CallLog = {
   created_at: string;
   answered_at: string | null;
   ended_at: string | null;
+  /** 'voice' or 'video' (older rows: voice) */
+  kind?: string;
 };
 
 /** One call in the chat history: "Voice call · 3:12", "Missed voice call", … */
@@ -27,7 +29,8 @@ export default function CallLine({
   c: CallLog;
   me: string;
   name: string;
-  onCallBack: () => void;
+  /** Call back; for video calls it receives true. */
+  onCallBack: (video: boolean) => void;
   busy: boolean;
   /** 'match' = Roomider pill; 'whatsapp' = the roommate chat's style */
   look?: 'match' | 'whatsapp';
@@ -36,6 +39,8 @@ export default function CallLine({
   const talked = c.answered_at && c.ended_at ? new Date(c.ended_at).getTime() - new Date(c.answered_at).getTime() : 0;
   const missed = !c.answered_at && ['missed', 'cancelled', 'declined', 'busy', 'failed'].includes(c.status);
 
+  const video = c.kind === 'video';
+  const label = video ? 'Video call' : 'Voice call';
   const text =
     c.status === 'ringing'
       ? outgoing
@@ -44,7 +49,7 @@ export default function CallLine({
       : c.status === 'accepted'
         ? 'Call in progress'
         : c.answered_at
-          ? `Voice call · ${callDuration(talked)}`
+          ? `${label} · ${callDuration(talked)}`
           : c.status === 'declined'
             ? outgoing
               ? `${name} declined your call`
@@ -55,9 +60,17 @@ export default function CallLine({
                 ? 'Call didn’t connect'
                 : outgoing
                   ? 'No answer'
-                  : 'Missed voice call';
+                  : `Missed ${label.toLowerCase()}`;
 
-  const Icon = missed && !outgoing ? PhoneMissed : outgoing ? PhoneOutgoing : PhoneIncoming;
+  const Icon = video
+    ? missed && !outgoing
+      ? VideoOff
+      : Video
+    : missed && !outgoing
+      ? PhoneMissed
+      : outgoing
+        ? PhoneOutgoing
+        : PhoneIncoming;
 
   return (
     <div className="my-2 flex justify-center">
@@ -78,7 +91,7 @@ export default function CallLine({
         {missed && !outgoing && (
           <button
             type="button"
-            onClick={onCallBack}
+            onClick={() => onCallBack(video)}
             disabled={busy}
             className="ml-1 font-bold text-emerald-700 hover:underline disabled:opacity-40"
           >

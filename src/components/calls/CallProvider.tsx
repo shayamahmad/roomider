@@ -4,17 +4,17 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { getCallPeer } from '@/actions/calls';
 import { useAuth } from '@/components/auth/AuthProvider';
-import { getMicrophone, iceServers, playTone } from '@/lib/calls';
+import { cameraConstraints, getMedia, hasSeveralCameras, iceServers, playTone } from '@/lib/calls';
 import { createClient } from '@/lib/supabase/client';
 import type { Person } from '@/types/social';
 import CallOverlay from './CallOverlay';
 
-// How a voice call works:
+// How a call works (voice, or video between private roommates):
 // 1. The caller runs start_call(): a `calls` row is created with status 'ringing'.
 // 2. The other person's app hears about the new row through Realtime and starts ringing.
 // 3. On "Accept" it runs update_call('accepted') and says "ready" on a private broadcast channel for this call.
 // 4. The two browsers swap connection details (WebRTC offer/answer + network candidates) over that channel,
-//    then the audio flows directly between them, encrypted. Supabase never carries the audio.
+//    then the audio (and video) flows directly between them, encrypted. Supabase never carries it.
 // 5. Hanging up, declining or ringing out updates the row, which tells the other side.
 
 export type CallPhase = 'outgoing' | 'incoming' | 'connecting' | 'active' | 'ended';
@@ -35,6 +35,29 @@ export type CallState = {
   reconnecting: boolean;
   startedAt: number | null;
   endReason: string;
+  /** Video call (camera on both sides when available). */
+  video: boolean;
+  /** My camera is switched off (or unavailable). */
+  cameraOff: boolean;
+  /** The other person switched their camera off. */
+  peerCameraOff: boolean;
+  /** Which camera I'm using, and whether there's another one to flip to. */
+  facing: 'user' | 'environment';
+  canFlip: boolean;
+  /** A note shown on the call screen, e.g. "Camera blocked, voice only". */
+  notice: string;
+};
+
+const BLANK = {
+  muted: false,
+  reconnecting: false,
+  startedAt: null,
+  endReason: '',
+  cameraOff: false,
+  peerCameraOff: false,
+  facing: 'user' as const,
+  canFlip: false,
+  notice: '',
 };
 
 type Signal =
@@ -42,15 +65,22 @@ type Signal =
   | { type: 'offer'; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; sdp: RTCSessionDescriptionInit }
   | { type: 'ice'; candidate: RTCIceCandidateInit }
+  | { type: 'camera'; on: boolean }
   | { type: 'hangup' };
 
 type CallApi = {
   call: CallState | null;
-  startCall: (target: CallTarget, peer: CallPeer) => Promise<void>;
+  startCall: (target: CallTarget, peer: CallPeer, opts?: { video?: boolean }) => Promise<void>;
   accept: () => Promise<void>;
   decline: () => void;
   hangUp: () => void;
   toggleMute: () => void;
+  toggleCamera: () => void;
+  flipCamera: () => Promise<void>;
+  /** My camera/mic, for the self-view. */
+  localStream: MediaStream | null;
+  /** The other person's audio and video. */
+  remoteStream: MediaStream | null;
 };
 
 const Ctx = createContext<CallApi | null>(null);
@@ -88,6 +118,9 @@ export default function CallProvider({ children }: { children: React.ReactNode }
   const me = user?.id ?? null;
   const supabase = useMemo(() => createClient(), []);
   const [call, setCall] = useState<CallState | null>(null);
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const wakeLock = useRef<{ release: () => Promise<void> } | null>(null);
 
   // Live values for callbacks that outlive a render.
   const callRef = useRef<CallState | null>(null);
@@ -133,6 +166,10 @@ export default function CallProvider({ children }: { children: React.ReactNode }
     signal.current = null;
     watch.current = null;
     if (remoteAudio.current) remoteAudio.current.srcObject = null;
+    setLocalStream(null);
+    setRemoteStream(null);
+    void wakeLock.current?.release().catch(() => {});
+    wakeLock.current = null;
   }, [supabase]);
 
   /** Close everything, show why for a moment, then hide the call screen. */
@@ -175,14 +212,22 @@ export default function CallProvider({ children }: { children: React.ReactNode }
     (stream: MediaStream) => {
       const conn = new RTCPeerConnection({ iceServers: iceServers() });
       stream.getTracks().forEach((t) => conn.addTrack(t, stream));
+      // Video call but my camera isn't available: still ask to receive their video.
+      // (The caller's offer decides which channels exist, so this matters on the caller's side.)
+      if (callRef.current?.video && callRef.current.role === 'caller' && !stream.getVideoTracks().length) {
+        conn.addTransceiver('video', { direction: 'recvonly' });
+      }
 
       conn.onicecandidate = (e) => {
         if (e.candidate) send({ type: 'ice', candidate: e.candidate.toJSON() });
       };
       conn.ontrack = (e) => {
+        // Audio plays through the hidden <audio>; the call screen shows the video (muted, to avoid echo).
+        const remote = e.streams[0] ?? new MediaStream([e.track]);
+        setRemoteStream(remote);
         const el = remoteAudio.current;
         if (!el) return;
-        el.srcObject = e.streams[0] ?? new MediaStream([e.track]);
+        el.srcObject = remote;
         void el.play().catch(() => {});
       };
 
@@ -195,8 +240,21 @@ export default function CallProvider({ children }: { children: React.ReactNode }
           dropTimer = null;
           stopTone.current();
           const c = callRef.current;
-          if (c && c.phase !== 'ended')
+          if (c && c.phase !== 'ended') {
             update({ phase: 'active', reconnecting: false, startedAt: c.startedAt ?? Date.now() });
+            if (c.video) {
+              send({ type: 'camera', on: !c.cameraOff }); // tell them whether to expect my picture
+              // Keep the screen awake during a video call.
+              const nav = navigator as Navigator & {
+                wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> };
+              };
+              if (!wakeLock.current)
+                void nav.wakeLock
+                  ?.request('screen')
+                  .then((l) => (wakeLock.current = l))
+                  .catch(() => {});
+            }
+          }
         } else if (s === 'disconnected' || ice === 'disconnected') {
           update({ reconnecting: true });
           dropTimer ??= later(() => {
@@ -252,29 +310,25 @@ export default function CallProvider({ children }: { children: React.ReactNode }
 
   // ---------------------------------------------------------------- caller
   const startCall = useCallback(
-    async (target: CallTarget, peer: CallPeer) => {
+    async (target: CallTarget, peer: CallPeer, opts?: { video?: boolean }) => {
       if (callRef.current) return;
-      callRef.current = {
-        id: null,
-        target,
-        role: 'caller',
-        peer,
-        phase: 'outgoing',
-        muted: false,
-        reconnecting: false,
-        startedAt: null,
-        endReason: '',
-      };
+      // Video calls are for private roommates; match calls are voice.
+      const video = !!opts?.video && target.kind === 'roommate';
+      callRef.current = { id: null, target, role: 'caller', peer, phase: 'outgoing', video, ...BLANK };
       setCall(callRef.current);
 
       try {
-        const stream = await getMicrophone();
+        const { stream, cameraError } = await getMedia(video);
         if (callRef.current?.phase !== 'outgoing') return stream.getTracks().forEach((t) => t.stop()); // hung up meanwhile
         mic.current = stream;
+        setLocalStream(stream);
+        if (video) {
+          update({ cameraOff: !!cameraError, notice: cameraError ?? '', canFlip: await hasSeveralCameras() });
+        }
         const { data, error } =
           target.kind === 'match'
             ? await supabase.rpc('start_call', { p_match: target.id })
-            : await supabase.rpc('start_roommate_call', { p_connection: target.id });
+            : await supabase.rpc('start_roommate_call', { p_connection: target.id, p_video: video });
         if (error) throw error;
         const id = data as string;
         if (callRef.current?.phase !== 'outgoing') {
@@ -311,6 +365,8 @@ export default function CallProvider({ children }: { children: React.ReactNode }
             }
           } else if (s.type === 'ice') {
             await onIce(s.candidate);
+          } else if (s.type === 'camera') {
+            update({ peerCameraOff: !s.on });
           } else if (s.type === 'hangup') {
             finish(END_TEXT.ended);
           }
@@ -331,9 +387,50 @@ export default function CallProvider({ children }: { children: React.ReactNode }
     [supabase, update, cleanup, watchRow, joinSignal, createPeer, send, setStatus, finish],
   );
 
+  // ---------------------------------------------------------------- camera
+  const toggleCamera = useCallback(() => {
+    const c = callRef.current;
+    const track = mic.current?.getVideoTracks()[0];
+    if (!c?.video || !track) return;
+    const cameraOff = !c.cameraOff;
+    track.enabled = !cameraOff;
+    update({ cameraOff });
+    send({ type: 'camera', on: !cameraOff });
+  }, [update, send]);
+
+  /** Switch between the front and back camera (phones). */
+  const flipCamera = useCallback(async () => {
+    const c = callRef.current;
+    const stream = mic.current;
+    if (!c?.video || !stream || !c.canFlip) return;
+    const facing = c.facing === 'user' ? 'environment' : 'user';
+    try {
+      const fresh = await navigator.mediaDevices.getUserMedia({ video: cameraConstraints(facing) });
+      const newTrack = fresh.getVideoTracks()[0];
+      newTrack.enabled = !c.cameraOff;
+      const sender = pc.current?.getSenders().find((x) => x.track?.kind === 'video');
+      await sender?.replaceTrack(newTrack);
+      stream.getVideoTracks().forEach((t) => {
+        t.stop();
+        stream.removeTrack(t);
+      });
+      stream.addTrack(newTrack);
+      setLocalStream(new MediaStream(stream.getTracks())); // new object so the self-view refreshes
+      update({ facing });
+    } catch {
+      update({ notice: 'Couldn’t switch camera.' });
+    }
+  }, [update]);
+
   // ---------------------------------------------------------------- callee
   const ringFor = useCallback(
-    async (row: { id: string; match_id: string | null; connection_id?: string | null; created_at: string }) => {
+    async (row: {
+      id: string;
+      match_id: string | null;
+      connection_id?: string | null;
+      kind?: string;
+      created_at: string;
+    }) => {
       if (Date.now() - new Date(row.created_at).getTime() > RING_MS) return; // too old
       if (callRef.current) {
         // Already on a call: tell the caller we're busy.
@@ -350,10 +447,8 @@ export default function CallProvider({ children }: { children: React.ReactNode }
         role: 'callee',
         peer: null,
         phase: 'incoming',
-        muted: false,
-        reconnecting: false,
-        startedAt: null,
-        endReason: '',
+        video: row.kind === 'video',
+        ...BLANK,
       };
       setCall(callRef.current);
       stopTone.current = playTone('ringtone');
@@ -375,11 +470,13 @@ export default function CallProvider({ children }: { children: React.ReactNode }
     stopTone.current();
     update({ phase: 'connecting' });
     try {
-      const stream = await getMicrophone();
+      const { stream, cameraError } = await getMedia(c.video);
       if (callRef.current?.id !== c.id || callRef.current.phase !== 'connecting') {
         return stream.getTracks().forEach((t) => t.stop()); // the caller gave up meanwhile
       }
       mic.current = stream;
+      setLocalStream(stream);
+      if (c.video) update({ cameraOff: !!cameraError, notice: cameraError ?? '', canFlip: await hasSeveralCameras() });
       const { data, error } = await supabase.rpc('update_call', { p_call: c.id, p_status: 'accepted' });
       if (error) throw error;
       if (data !== 'accepted') return finish(END_TEXT[data as string] ?? 'Call ended');
@@ -402,6 +499,8 @@ export default function CallProvider({ children }: { children: React.ReactNode }
             if (conn.localDescription) send({ type: 'answer', sdp: conn.localDescription.toJSON() });
           } else if (s.type === 'ice') {
             await onIce(s.candidate);
+          } else if (s.type === 'camera') {
+            update({ peerCameraOff: !s.on });
           } else if (s.type === 'hangup') {
             finish(END_TEXT.ended);
           }
@@ -466,6 +565,7 @@ export default function CallProvider({ children }: { children: React.ReactNode }
             id: string;
             match_id: string | null;
             connection_id?: string | null;
+            kind?: string;
             status: string;
             created_at: string;
           };
@@ -514,8 +614,19 @@ export default function CallProvider({ children }: { children: React.ReactNode }
   useEffect(() => cleanup, [cleanup]);
 
   const api = useMemo(
-    () => ({ call, startCall, accept, decline, hangUp, toggleMute }),
-    [call, startCall, accept, decline, hangUp, toggleMute],
+    () => ({
+      call,
+      startCall,
+      accept,
+      decline,
+      hangUp,
+      toggleMute,
+      toggleCamera,
+      flipCamera,
+      localStream,
+      remoteStream,
+    }),
+    [call, startCall, accept, decline, hangUp, toggleMute, toggleCamera, flipCamera, localStream, remoteStream],
   );
 
   return (

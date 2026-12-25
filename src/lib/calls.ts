@@ -51,6 +51,51 @@ export async function getMicrophone(): Promise<MediaStream> {
   }
 }
 
+/** Camera settings for video calls: front camera, up to 720p (good quality without overloading phones). */
+export function cameraConstraints(facing: 'user' | 'environment' = 'user'): MediaTrackConstraints {
+  return { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+}
+
+/**
+ * Microphone, plus the camera for video calls. If the camera can't be used (none, blocked, busy),
+ * the call goes ahead with voice only and `cameraError` says why.
+ */
+export async function getMedia(video: boolean): Promise<{ stream: MediaStream; cameraError: string | null }> {
+  if (!video) return { stream: await getMicrophone(), cameraError: null };
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    throw new Error('This browser cannot make calls. Open Roomider over https in Chrome, Safari, Edge or Firefox.');
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: cameraConstraints('user'),
+    });
+    return { stream, cameraError: null };
+  } catch (e) {
+    const name = e instanceof DOMException ? e.name : '';
+    const stream = await getMicrophone(); // throws its own clear message if the mic fails too
+    const cameraError =
+      name === 'NotAllowedError' || name === 'SecurityError'
+        ? 'Camera access is blocked, so this is voice only. Allow the camera in your browser’s site settings.'
+        : name === 'NotFoundError' || name === 'OverconstrainedError'
+          ? 'No camera found, so this is voice only.'
+          : name === 'NotReadableError'
+            ? 'Your camera is being used by another app, so this is voice only.'
+            : 'Couldn’t start the camera, so this is voice only.';
+    return { stream, cameraError };
+  }
+}
+
+/** True if the device has more than one camera (front and back), so "flip" makes sense. */
+export async function hasSeveralCameras(): Promise<boolean> {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return devices.filter((d) => d.kind === 'videoinput').length > 1;
+  } catch {
+    return false;
+  }
+}
+
 let ctx: AudioContext | null = null;
 
 /**
