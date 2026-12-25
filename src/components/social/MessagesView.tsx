@@ -2,25 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import {
-  ArrowLeft,
-  Flame,
-  Loader2,
-  MapPin,
-  MessageSquare,
-  Phone,
-  PhoneIncoming,
-  PhoneMissed,
-  PhoneOutgoing,
-  Send,
-  ThumbsDown,
-  ThumbsUp,
-} from 'lucide-react';
+import { ArrowLeft, Flame, Loader2, MapPin, MessageSquare, Phone, Send, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { getMatches } from '@/actions/matches';
 import { getConversation, markRead, sendMessage } from '@/actions/messages';
 import { useCall } from '@/components/calls/CallProvider';
+import CallLine, { type CallLog } from '@/components/calls/CallLine';
 import { COUNTRY_CONFIGS, formatMoney } from '@/config/countries';
-import { callDuration } from '@/lib/calls';
 import { createClient } from '@/lib/supabase/client';
 import { clockTime, dayLabel, shortTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
@@ -37,15 +24,6 @@ type RealtimeRow = {
   body: string;
   created_at: string;
   read_at: string | null;
-};
-
-type CallLog = {
-  id: string;
-  caller_id: string;
-  status: string;
-  created_at: string;
-  answered_at: string | null;
-  ended_at: string | null;
 };
 
 type TimelineItem = { kind: 'message'; at: string; m: ChatMessage } | { kind: 'call'; at: string; c: CallLog };
@@ -312,7 +290,7 @@ function Chat({ matchId, onActivity }: { matchId: string; onActivity: () => void
           </div>
           <button
             type="button"
-            onClick={() => void startCall(matchId, person)}
+            onClick={() => void startCall({ kind: 'match', id: matchId }, person)}
             disabled={!!call}
             aria-label={`Voice call ${person.name}`}
             title={call ? 'You are already on a call' : `Voice call ${person.name}`}
@@ -349,7 +327,7 @@ function Chat({ matchId, onActivity }: { matchId: string; onActivity: () => void
                     c={t.c}
                     me={me}
                     name={person.name}
-                    onCallBack={() => void startCall(matchId, person)}
+                    onCallBack={() => void startCall({ kind: 'match', id: matchId }, person)}
                     busy={!!call}
                   />
                 </div>
@@ -420,73 +398,6 @@ function Chat({ matchId, onActivity }: { matchId: string; onActivity: () => void
 }
 
 /** Wide screens: who you are talking to, next to the chat. */
-/** One call in the chat history: "Voice call · 3:12", "Missed voice call", … */
-function CallLine({
-  c,
-  me,
-  name,
-  onCallBack,
-  busy,
-}: {
-  c: CallLog;
-  me: string;
-  name: string;
-  onCallBack: () => void;
-  busy: boolean;
-}) {
-  const outgoing = c.caller_id === me;
-  const talked = c.answered_at && c.ended_at ? new Date(c.ended_at).getTime() - new Date(c.answered_at).getTime() : 0;
-  const missed = !c.answered_at && ['missed', 'cancelled', 'declined', 'busy', 'failed'].includes(c.status);
-
-  const text =
-    c.status === 'ringing'
-      ? outgoing
-        ? 'Calling…'
-        : `${name} is calling…`
-      : c.status === 'accepted'
-        ? 'Call in progress'
-        : c.answered_at
-          ? `Voice call · ${callDuration(talked)}`
-          : c.status === 'declined'
-            ? outgoing
-              ? `${name} declined your call`
-              : 'You declined a call'
-            : c.status === 'busy'
-              ? `${name} was on another call`
-              : c.status === 'failed'
-                ? 'Call didn’t connect'
-                : outgoing
-                  ? 'No answer'
-                  : 'Missed voice call';
-
-  const Icon = missed && !outgoing ? PhoneMissed : outgoing ? PhoneOutgoing : PhoneIncoming;
-
-  return (
-    <div className="my-2 flex justify-center">
-      <div
-        className={cn(
-          'flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold ring-1',
-          missed && !outgoing ? 'bg-rose-50 text-rose-700 ring-rose-100' : 'bg-white text-[#4A433D] ring-[#F3E8DC]',
-        )}
-      >
-        <Icon size={14} />
-        <span>{text}</span>
-        <span className="font-normal text-[#A8A29E]">{clockTime(c.created_at)}</span>
-        {missed && !outgoing && (
-          <button
-            type="button"
-            onClick={onCallBack}
-            disabled={busy}
-            className="ml-1 font-bold text-emerald-700 hover:underline disabled:opacity-40"
-          >
-            Call back
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function ChatProfile({ person }: { person: Person }) {
   const config = COUNTRY_CONFIGS[person.countryCode];
   return (

@@ -19,11 +19,17 @@ import CallOverlay from './CallOverlay';
 
 export type CallPhase = 'outgoing' | 'incoming' | 'connecting' | 'active' | 'ended';
 
+/** Who a call is with, as much as the call screen needs. A full Person fits too. */
+export type CallPeer = Pick<Person, 'name' | 'initials' | 'avatarUrl' | 'city'> & { score: number | null };
+
+/** Where the call belongs: a match chat or a private roommate chat. */
+export type CallTarget = { kind: 'match' | 'roommate'; id: string };
+
 export type CallState = {
   id: string | null;
-  matchId: string;
+  target: CallTarget | null;
   role: 'caller' | 'callee';
-  peer: Person | null;
+  peer: CallPeer | null;
   phase: CallPhase;
   muted: boolean;
   reconnecting: boolean;
@@ -40,7 +46,7 @@ type Signal =
 
 type CallApi = {
   call: CallState | null;
-  startCall: (matchId: string, peer: Person) => Promise<void>;
+  startCall: (target: CallTarget, peer: CallPeer) => Promise<void>;
   accept: () => Promise<void>;
   decline: () => void;
   hangUp: () => void;
@@ -71,8 +77,8 @@ const END_TEXT: Record<string, string> = {
 
 function readable(e: unknown): string {
   const msg = e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String(e.message) : '';
-  if (/start_call|update_call|calls|does not exist|schema cache/i.test(msg)) {
-    return 'Voice calls are not set up yet. Run supabase/migrations/20261226000000_voice_calls.sql in Supabase.';
+  if (/start_call|start_roommate_call|update_call|calls|does not exist|schema cache/i.test(msg)) {
+    return 'Voice calls are not set up yet. Run the latest files in supabase/migrations in the Supabase SQL Editor.';
   }
   return msg || 'Something went wrong with the call.';
 }
@@ -246,11 +252,11 @@ export default function CallProvider({ children }: { children: React.ReactNode }
 
   // ---------------------------------------------------------------- caller
   const startCall = useCallback(
-    async (matchId: string, peer: Person) => {
+    async (target: CallTarget, peer: CallPeer) => {
       if (callRef.current) return;
       callRef.current = {
         id: null,
-        matchId,
+        target,
         role: 'caller',
         peer,
         phase: 'outgoing',
@@ -265,7 +271,10 @@ export default function CallProvider({ children }: { children: React.ReactNode }
         const stream = await getMicrophone();
         if (callRef.current?.phase !== 'outgoing') return stream.getTracks().forEach((t) => t.stop()); // hung up meanwhile
         mic.current = stream;
-        const { data, error } = await supabase.rpc('start_call', { p_match: matchId });
+        const { data, error } =
+          target.kind === 'match'
+            ? await supabase.rpc('start_call', { p_match: target.id })
+            : await supabase.rpc('start_roommate_call', { p_connection: target.id });
         if (error) throw error;
         const id = data as string;
         if (callRef.current?.phase !== 'outgoing') {
@@ -324,7 +333,7 @@ export default function CallProvider({ children }: { children: React.ReactNode }
 
   // ---------------------------------------------------------------- callee
   const ringFor = useCallback(
-    async (row: { id: string; match_id: string; created_at: string }) => {
+    async (row: { id: string; match_id: string | null; connection_id?: string | null; created_at: string }) => {
       if (Date.now() - new Date(row.created_at).getTime() > RING_MS) return; // too old
       if (callRef.current) {
         // Already on a call: tell the caller we're busy.
@@ -333,7 +342,11 @@ export default function CallProvider({ children }: { children: React.ReactNode }
       }
       callRef.current = {
         id: row.id,
-        matchId: row.match_id,
+        target: row.connection_id
+          ? { kind: 'roommate', id: row.connection_id }
+          : row.match_id
+            ? { kind: 'match', id: row.match_id }
+            : null,
         role: 'callee',
         peer: null,
         phase: 'incoming',
@@ -449,7 +462,13 @@ export default function CallProvider({ children }: { children: React.ReactNode }
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'calls', filter: `callee_id=eq.${me}` },
         (p) => {
-          const row = p.new as { id: string; match_id: string; status: string; created_at: string };
+          const row = p.new as {
+            id: string;
+            match_id: string | null;
+            connection_id?: string | null;
+            status: string;
+            created_at: string;
+          };
           if (row.status === 'ringing') void ringFor(row);
         },
       )
@@ -458,7 +477,7 @@ export default function CallProvider({ children }: { children: React.ReactNode }
     // A call that started ringing just before this page opened.
     void supabase
       .from('calls')
-      .select('id, match_id, status, created_at')
+      .select('*')
       .eq('callee_id', me)
       .eq('status', 'ringing')
       .order('created_at', { ascending: false })

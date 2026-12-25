@@ -16,6 +16,7 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  Phone,
   Reply,
   Search,
   Send,
@@ -36,6 +37,8 @@ import { clockTime, dayLabel, shortTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import type { RoommateChat, RoommateMessage, RoommatePeer } from '@/types/social';
 import Notice from '@/components/social/Notice';
+import CallLine, { type CallLog } from '@/components/calls/CallLine';
+import { useCall, type CallPeer } from '@/components/calls/CallProvider';
 import PersonAvatar from '@/components/social/PersonAvatar';
 
 type Err = { error: string; needsSetup?: boolean } | null;
@@ -318,6 +321,8 @@ function Chat({ connectionId, onActivity }: { connectionId: string; onActivity: 
   const [highlight, setHighlight] = useState<string | null>(null);
   const [touch, setTouch] = useState(false);
   const [toast, setToast] = useState('');
+  const [calls, setCalls] = useState<CallLog[]>([]);
+  const { call, startCall } = useCall();
 
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -471,6 +476,34 @@ function Chat({ connectionId, onActivity }: { connectionId: string; onActivity: 
     };
   }, [supabase, connectionId, me, onActivity]);
 
+  // ------------------------------------------------ call history in this chat (ignored if calls aren't set up)
+  useEffect(() => {
+    let alive = true;
+    const loadCalls = () =>
+      supabase
+        .from('calls')
+        .select('id, caller_id, status, created_at, answered_at, ended_at')
+        .eq('connection_id', connectionId)
+        .order('created_at', { ascending: false })
+        .limit(50)
+        .then(({ data, error }) => {
+          if (alive && !error) setCalls((data ?? []) as CallLog[]);
+        });
+    void loadCalls();
+    const ch = supabase
+      .channel(`roommate-calls-${connectionId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'calls', filter: `connection_id=eq.${connectionId}` },
+        () => void loadCalls(),
+      )
+      .subscribe();
+    return () => {
+      alive = false;
+      void supabase.removeChannel(ch);
+    };
+  }, [supabase, connectionId]);
+
   // ------------------------------------------------ actions
   const onScroll = () => {
     const el = scroller.current;
@@ -607,6 +640,19 @@ function Chat({ connectionId, onActivity }: { connectionId: string; onActivity: 
   }
 
   const byId = new Map(messages.map((m) => [m.id, m]));
+  const callPeer: CallPeer = {
+    name: peer.name,
+    initials: initials(peer.name),
+    avatarUrl: peer.avatarUrl,
+    city: peer.city ?? '',
+    score: null,
+  };
+  const callRoommate = () => void startCall({ kind: 'roommate', id: connectionId }, callPeer);
+  type Item = { kind: 'message'; at: string; m: Msg } | { kind: 'call'; at: string; c: CallLog };
+  const timeline: Item[] = [
+    ...messages.map((m) => ({ kind: 'message' as const, at: m.createdAt, m })),
+    ...calls.map((c) => ({ kind: 'call' as const, at: c.created_at, c })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
   const status = peer.ended ? 'Roommate connection ended' : typing ? 'typing…' : online ? 'online' : lastSeen(seenAt);
   let lastDay = '';
 
@@ -629,10 +675,22 @@ function Chat({ connectionId, onActivity }: { connectionId: string; onActivity: 
         </div>
         <Link
           href="/roommates"
-          className="hidden items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-[#54656F] hover:bg-white sm:flex"
+          className="hidden items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-[#54656F] hover:bg-white lg:flex"
         >
           <KeyRound size={14} /> Roommate details
         </Link>
+        {!peer.ended && (
+          <button
+            type="button"
+            onClick={callRoommate}
+            disabled={!!call}
+            aria-label={`Voice call ${peer.name}`}
+            title={call ? 'You are already on a call' : `Voice call ${peer.name}`}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[#54656F] transition hover:bg-white active:scale-95 disabled:opacity-40"
+          >
+            <Phone size={21} />
+          </button>
+        )}
       </header>
 
       {/* Messages */}
@@ -649,18 +707,40 @@ function Chat({ connectionId, onActivity }: { connectionId: string; onActivity: 
           </span>
         </p>
 
-        {messages.length === 0 && (
+        {timeline.length === 0 && (
           <p className="mx-auto mt-6 w-fit rounded-lg bg-white/90 px-4 py-2 text-sm text-[#54656F] shadow-sm">
             Say hi to {peer.name} 👋
           </p>
         )}
 
-        {messages.map((m, i) => {
-          const mine = m.senderId === me;
-          const prev = messages[i - 1];
-          const day = dayLabel(m.createdAt);
+        {timeline.map((t, i) => {
+          const day = dayLabel(t.at);
           const newDay = day !== lastDay;
           lastDay = day;
+          const dayChip = newDay && (
+            <p className="sticky top-1 z-10 mx-auto my-3 w-fit rounded-lg bg-white px-3 py-1 text-xs font-medium text-[#54656F] uppercase shadow-sm">
+              {day}
+            </p>
+          );
+          if (t.kind === 'call') {
+            return (
+              <Fragment key={`call-${t.c.id}`}>
+                {dayChip}
+                <CallLine
+                  c={t.c}
+                  me={me}
+                  name={peer.name}
+                  busy={!!call || peer.ended}
+                  onCallBack={callRoommate}
+                  look="whatsapp"
+                />
+              </Fragment>
+            );
+          }
+          const m = t.m;
+          const mine = m.senderId === me;
+          const before = timeline[i - 1];
+          const prev = before?.kind === 'message' ? before.m : undefined;
           const grouped =
             !newDay &&
             prev &&
@@ -674,11 +754,7 @@ function Chat({ connectionId, onActivity }: { connectionId: string; onActivity: 
 
           return (
             <Fragment key={m.id}>
-              {newDay && (
-                <p className="sticky top-1 z-10 mx-auto my-3 w-fit rounded-lg bg-white px-3 py-1 text-xs font-medium text-[#54656F] uppercase shadow-sm">
-                  {day}
-                </p>
-              )}
+              {dayChip}
               {firstUnread?.id === m.id && (
                 <p className="my-3 bg-white/60 py-1 text-center text-xs font-semibold text-[#54656F]">
                   {firstUnread.count} unread message{firstUnread.count === 1 ? '' : 's'}
