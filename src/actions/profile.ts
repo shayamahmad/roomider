@@ -67,39 +67,45 @@ export async function saveMyProfile(profile: object, countryCode: string): Promi
     const { sb, userId } = await requireUser();
     const p = profile as Record<string, unknown>;
 
-    const { error } = await sb.from('profiles').upsert(
-      {
-        user_id: userId,
-        name: str(p.name),
-        age: num(p.age),
-        city: str(p.city),
-        country_code: str(countryCode),
-        intent: str(p.intent),
-        bio: str(p.bio),
-        budget_min: num(p.budgetMin),
-        budget_max: num(p.budgetMax),
-        // step 1 extras
-        preferred_room: str(p.preferredRoom),
-        neighborhoods: list(p.neighborhoods),
-        // step 2: core habits
-        cleanliness_level: num(p.cleanlinessLevel),
-        sleep_schedule: str(p.sleepSchedule),
-        guest_frequency: str(p.guestFrequency),
-        smoking_policy: str(p.smokingPolicy),
-        pet_policy: str(p.petPolicy),
-        work_schedule: str(p.workSchedule),
-        expense_style: str(p.expenseStyle),
-        chore_style: str(p.choreStyle),
-        // step 3: local norms
-        country_habits: json(p.countryHabits),
-        // step 4: prompts & vibe
-        prompts: json(p.prompts),
-        audio_bio_note: str(p.audioBioNote),
-        data: p, // every field of the profile, exactly as the app uses it
-        onboarding_completed: true,
-      },
-      { onConflict: 'user_id' }
-    );
+    const gender = p.gender === 'male' || p.gender === 'female' ? p.gender : undefined;
+    const row: Record<string, unknown> = {
+      user_id: userId,
+      gender, // left out when not chosen yet
+      name: str(p.name),
+      age: num(p.age),
+      city: str(p.city),
+      country_code: str(countryCode),
+      intent: str(p.intent),
+      bio: str(p.bio),
+      budget_min: num(p.budgetMin),
+      budget_max: num(p.budgetMax),
+      // step 1 extras
+      preferred_room: str(p.preferredRoom),
+      neighborhoods: list(p.neighborhoods),
+      // step 2: core habits
+      cleanliness_level: num(p.cleanlinessLevel),
+      sleep_schedule: str(p.sleepSchedule),
+      guest_frequency: str(p.guestFrequency),
+      smoking_policy: str(p.smokingPolicy),
+      pet_policy: str(p.petPolicy),
+      work_schedule: str(p.workSchedule),
+      expense_style: str(p.expenseStyle),
+      chore_style: str(p.choreStyle),
+      // step 3: local norms
+      country_habits: json(p.countryHabits),
+      // step 4: prompts & vibe
+      prompts: json(p.prompts),
+      audio_bio_note: str(p.audioBioNote),
+      data: p, // every field of the profile, exactly as the app uses it
+      onboarding_completed: true,
+    };
+
+    let { error } = await sb.from('profiles').upsert(row, { onConflict: 'user_id' });
+    // Database without the gender column yet (migration not run): save everything else.
+    if (error && /gender/i.test(error.message)) {
+      delete row.gender;
+      ({ error } = await sb.from('profiles').upsert(row, { onConflict: 'user_id' }));
+    }
     if (error) return { ok: false, error: error.message };
     return { ok: true };
   } catch (e) {

@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Loader2, MessageSquare, Send } from 'lucide-react';
+import { ArrowLeft, Flame, Loader2, MapPin, MessageSquare, Send, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { getMatches } from '@/actions/matches';
 import { getConversation, markRead, sendMessage } from '@/actions/messages';
+import { COUNTRY_CONFIGS, formatMoney } from '@/config/countries';
 import { createClient } from '@/lib/supabase/client';
 import { clockTime, dayLabel, shortTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
@@ -42,13 +43,13 @@ export default function MessagesView({ matchId }: { matchId?: string }) {
   }, [loadList]);
 
   return (
-    <main className="h-[calc(100vh-73px)] p-0 md:p-6">
+    <main className="h-[calc(100vh-73px)] p-0 md:p-4 lg:p-6">
       <div className="flex h-full overflow-hidden bg-[#FEF9F4] ring-1 ring-[#F3E8DC] md:rounded-2xl">
         {/* Conversation list */}
         <aside
           className={cn(
-            'w-full shrink-0 flex-col border-r border-[#F3E8DC] md:flex md:w-80',
-            matchId ? 'hidden' : 'flex'
+            'w-full shrink-0 flex-col border-r border-[#F3E8DC] md:flex md:w-72 lg:w-80 2xl:w-96',
+            matchId ? 'hidden' : 'flex',
           )}
         >
           <h1 className="border-b border-[#F3E8DC] px-5 py-4 text-xl font-extrabold text-[#111111]">Messages</h1>
@@ -78,7 +79,7 @@ export default function MessagesView({ matchId }: { matchId?: string }) {
                 href={`/messages/${m.matchId}`}
                 className={cn(
                   'flex items-center gap-3 border-b border-[#F7EEE3] px-4 py-3 transition hover:bg-white',
-                  m.matchId === matchId && 'bg-white'
+                  m.matchId === matchId && 'bg-white',
                 )}
               >
                 <PersonAvatar person={m.person} size="sm" />
@@ -92,7 +93,9 @@ export default function MessagesView({ matchId }: { matchId?: string }) {
                     </span>
                   </div>
                   <p className={cn('truncate text-xs', m.unread ? 'font-semibold text-[#111111]' : 'text-[#78716C]')}>
-                    {m.lastMessage ? `${m.lastMessage.fromMe ? 'You: ' : ''}${m.lastMessage.body}` : 'New match — say hi!'}
+                    {m.lastMessage
+                      ? `${m.lastMessage.fromMe ? 'You: ' : ''}${m.lastMessage.body}`
+                      : 'New match — say hi!'}
                   </p>
                 </div>
                 {m.unread > 0 && m.matchId !== matchId && (
@@ -165,10 +168,20 @@ function Chat({ matchId, onActivity }: { matchId: string; onActivity: () => void
           setMessages((list) =>
             list.some((m) => m.id === r.id)
               ? list
-              : [...list, { id: r.id, matchId: r.match_id, senderId: r.sender_id, body: r.body, createdAt: r.created_at, readAt: r.read_at }]
+              : [
+                  ...list,
+                  {
+                    id: r.id,
+                    matchId: r.match_id,
+                    senderId: r.sender_id,
+                    body: r.body,
+                    createdAt: r.created_at,
+                    readAt: r.read_at,
+                  },
+                ],
           );
           if (r.sender_id !== me) void markRead(matchId).then(onActivity);
-        }
+        },
       )
       .subscribe();
     return () => {
@@ -216,91 +229,183 @@ function Chat({ matchId, onActivity }: { matchId: string; onActivity: () => void
   let lastDay = '';
 
   return (
-    <>
-      <header className="flex items-center gap-3 border-b border-[#F3E8DC] bg-white px-4 py-3">
-        <Link href="/messages" aria-label="All messages" className="text-[#4A433D] md:hidden">
-          <ArrowLeft size={18} />
-        </Link>
-        <PersonAvatar person={person} size="sm" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-bold text-[#111111]">{person.name}</p>
-          <p className="truncate text-xs text-[#78716C]">
-            {person.score !== null ? `${person.score}% match · ` : ''}
-            {person.city}
-          </p>
-        </div>
-        <Link
-          href={`/people/${person.userId}`}
-          className="rounded-lg border border-[#E2D9CE] px-3 py-1.5 text-xs font-semibold text-[#111111] hover:bg-[#FDF8F2]"
-        >
-          View profile
-        </Link>
-      </header>
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center gap-3 border-b border-[#F3E8DC] bg-white px-4 py-3">
+          <Link href="/messages" aria-label="All messages" className="text-[#4A433D] md:hidden">
+            <ArrowLeft size={18} />
+          </Link>
+          <PersonAvatar person={person} size="sm" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-bold text-[#111111]">{person.name}</p>
+            <p className="truncate text-xs text-[#78716C]">
+              {person.score !== null ? `${person.score}% match · ` : ''}
+              {person.city}
+            </p>
+          </div>
+          <Link
+            href={`/people/${person.userId}`}
+            className="rounded-lg border border-[#E2D9CE] px-3 py-1.5 text-xs font-semibold text-[#111111] hover:bg-[#FDF8F2]"
+          >
+            View profile
+          </Link>
+        </header>
 
-      <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4">
-        {messages.length === 0 && (
-          <p className="mx-auto mt-10 max-w-xs text-center text-sm text-[#78716C]">
-            You matched with {person.name}. Break the ice: ask about their ideal move-in date or house rules.
-          </p>
-        )}
-        {messages.map((m) => {
-          const mine = m.senderId === me;
-          const day = dayLabel(m.createdAt);
-          const showDay = day !== lastDay;
-          lastDay = day;
-          return (
-            <div key={m.id}>
-              {showDay && (
-                <p className="my-3 text-center text-[11px] font-semibold uppercase tracking-wide text-[#A8A29E]">{day}</p>
-              )}
-              <div className={cn('flex', mine ? 'justify-end' : 'justify-start')}>
-                <div
-                  className={cn(
-                    'max-w-[78%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm shadow-sm',
-                    mine ? 'rounded-br-md bg-[#F55D0B] text-white' : 'rounded-bl-md bg-white text-[#111111] ring-1 ring-[#F3E8DC]'
-                  )}
-                >
-                  {m.body}
-                  <span className={cn('ml-2 align-bottom text-[10px]', mine ? 'text-white/75' : 'text-[#A8A29E]')}>
-                    {clockTime(m.createdAt)}
-                    {mine && m.readAt ? ' · Seen' : ''}
-                  </span>
+        <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4">
+          {messages.length === 0 && (
+            <p className="mx-auto mt-10 max-w-xs text-center text-sm text-[#78716C]">
+              You matched with {person.name}. Break the ice: ask about their ideal move-in date or house rules.
+            </p>
+          )}
+          {messages.map((m) => {
+            const mine = m.senderId === me;
+            const day = dayLabel(m.createdAt);
+            const showDay = day !== lastDay;
+            lastDay = day;
+            return (
+              <div key={m.id}>
+                {showDay && (
+                  <p className="my-3 text-center text-[11px] font-semibold uppercase tracking-wide text-[#A8A29E]">
+                    {day}
+                  </p>
+                )}
+                <div className={cn('flex', mine ? 'justify-end' : 'justify-start')}>
+                  <div
+                    className={cn(
+                      'max-w-[78%] whitespace-pre-wrap lg:max-w-[36rem] break-words rounded-2xl px-3.5 py-2 text-sm shadow-sm',
+                      mine
+                        ? 'rounded-br-md bg-[#F55D0B] text-white'
+                        : 'rounded-bl-md bg-white text-[#111111] ring-1 ring-[#F3E8DC]',
+                    )}
+                  >
+                    {m.body}
+                    <span className={cn('ml-2 align-bottom text-[10px]', mine ? 'text-white/75' : 'text-[#A8A29E]')}>
+                      {clockTime(m.createdAt)}
+                      {mine && m.readAt ? ' · Seen' : ''}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
-        <div ref={bottom} />
+            );
+          })}
+          <div ref={bottom} />
+        </div>
+
+        <form onSubmit={send} className="border-t border-[#F3E8DC] bg-white p-3">
+          {sendErr && <p className="mb-2 text-xs font-semibold text-rose-700">{sendErr}</p>}
+          <div className="flex items-end gap-2">
+            <textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  void send(e);
+                }
+              }}
+              rows={1}
+              maxLength={2000}
+              placeholder={`Message ${person.name}…`}
+              aria-label="Message"
+              className="max-h-32 min-h-10 flex-1 resize-none rounded-xl border border-[#E2D9CE] bg-[#FDFAF5] px-3 py-2.5 text-sm outline-none focus:border-[#E9560A]"
+            />
+            <button
+              type="submit"
+              disabled={!draft.trim() || sending}
+              aria-label="Send"
+              className="grid h-10 w-10 place-items-center rounded-xl bg-[#F55D0B] text-white transition hover:bg-[#D94C07] disabled:opacity-40"
+            >
+              {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+            </button>
+          </div>
+        </form>
+      </div>
+      <ChatProfile person={person} />
+    </div>
+  );
+}
+
+/** Wide screens: who you are talking to, next to the chat. */
+function ChatProfile({ person }: { person: Person }) {
+  const config = COUNTRY_CONFIGS[person.countryCode];
+  return (
+    <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-[#F3E8DC] bg-white/60 p-5 2xl:block">
+      <PersonAvatar person={person} size="lg" className="mx-auto h-24 w-24 text-3xl" />
+      <h2 className="mt-3 text-center text-lg font-extrabold text-[#111111]">
+        {person.name}
+        {person.age ? <span className="font-semibold">, {person.age}</span> : null}
+      </h2>
+      <p className="flex items-center justify-center gap-1 text-sm text-[#4A433D]">
+        <MapPin size={13} className="text-[#E9560A]" /> {person.city}
+      </p>
+      {person.score !== null && (
+        <p className="mx-auto mt-2 flex w-fit items-center gap-1 rounded-full bg-[#FDF5E9] px-3 py-1 text-xs font-bold text-[#E9560A]">
+          <Flame size={12} /> {person.score}% · {person.verdict}
+        </p>
+      )}
+
+      <dl className="mt-5 space-y-2 rounded-xl bg-[#FDFAF5] p-3 text-sm ring-1 ring-[#F3E8DC]">
+        {(person.occupation || person.companyOrSchool) && (
+          <div>
+            <dt className="text-xs font-bold text-[#78716C]">Work</dt>
+            <dd className="text-[#111111]">
+              {[person.occupation, person.companyOrSchool].filter(Boolean).join(' at ')}
+            </dd>
+          </div>
+        )}
+        <div>
+          <dt className="text-xs font-bold text-[#78716C]">Budget</dt>
+          <dd className="text-[#111111]">
+            {formatMoney(person.budgetMin, config)}–{formatMoney(person.budgetMax, config)}
+          </dd>
+        </div>
+        {person.moveInTimeline && (
+          <div>
+            <dt className="text-xs font-bold text-[#78716C]">Move-in</dt>
+            <dd className="text-[#111111]">{person.moveInTimeline}</dd>
+          </div>
+        )}
+      </dl>
+
+      {person.greenFlags.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-1 flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-emerald-700">
+            <ThumbsUp size={12} /> You click on
+          </p>
+          <ul className="space-y-0.5 text-sm text-[#4A433D]">
+            {person.greenFlags.map((f) => (
+              <li key={f}>• {f}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {person.redFlags.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-1 flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-amber-700">
+            <ThumbsDown size={12} /> Talk about
+          </p>
+          <ul className="space-y-0.5 text-sm text-[#4A433D]">
+            {person.redFlags.map((f) => (
+              <li key={f}>• {f}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-1.5">
+        {person.lifestyle.slice(0, 6).map((l) => (
+          <span key={l.label} className="rounded-md bg-[#EEEAE7] px-2 py-1 text-xs font-medium text-[#57534E]">
+            <span className="font-bold">{l.label}:</span> {l.value}
+          </span>
+        ))}
       </div>
 
-      <form onSubmit={send} className="border-t border-[#F3E8DC] bg-white p-3">
-        {sendErr && <p className="mb-2 text-xs font-semibold text-rose-700">{sendErr}</p>}
-        <div className="flex items-end gap-2">
-          <textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                void send(e);
-              }
-            }}
-            rows={1}
-            maxLength={2000}
-            placeholder={`Message ${person.name}…`}
-            aria-label="Message"
-            className="max-h-32 min-h-10 flex-1 resize-none rounded-xl border border-[#E2D9CE] bg-[#FDFAF5] px-3 py-2.5 text-sm outline-none focus:border-[#E9560A]"
-          />
-          <button
-            type="submit"
-            disabled={!draft.trim() || sending}
-            aria-label="Send"
-            className="grid h-10 w-10 place-items-center rounded-xl bg-[#F55D0B] text-white transition hover:bg-[#D94C07] disabled:opacity-40"
-          >
-            {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-          </button>
-        </div>
-      </form>
-    </>
+      <Link
+        href={`/people/${person.userId}`}
+        className="mt-5 block rounded-lg border border-[#E2D9CE] bg-white py-2 text-center text-sm font-semibold text-[#111111] hover:bg-[#FDF8F2]"
+      >
+        View full profile
+      </Link>
+    </aside>
   );
 }

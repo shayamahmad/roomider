@@ -68,7 +68,7 @@ export default function MatchesView() {
   ];
 
   return (
-    <main className="space-y-6 p-6">
+    <main className="mx-auto max-w-[96rem] space-y-6 p-4 sm:p-6 lg:p-8">
       <PageTitle title="My Matches" subtitle="People who liked you back, and people you saved for later." />
 
       <div className="flex gap-2 border-b border-[#EFE4D6]">
@@ -109,7 +109,7 @@ export default function MatchesView() {
       )}
 
       {tab === 'matches' && matches && matches.length > 0 && (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {matches.map((m) => (
             <article key={m.matchId} className="rounded-2xl bg-[#FDFAF5] p-4 shadow-sm ring-1 ring-[#EFE4D6]">
               <div className="flex items-center gap-3">
@@ -186,7 +186,7 @@ export default function MatchesView() {
       )}
 
       {tab === 'saved' && saved && saved.length > 0 && (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {saved.map((p) => (
             <article key={p.userId} className="rounded-2xl bg-[#FDFAF5] p-4 shadow-sm ring-1 ring-[#EFE4D6]">
               <div className="flex items-center gap-3">

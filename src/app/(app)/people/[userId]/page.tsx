@@ -15,14 +15,17 @@ export default async function PersonPage({ params }: { params: Promise<{ userId:
   const res = await getPerson(userId);
 
   return (
-    <main className="space-y-4 p-6">
-      <Link href="/matches" className="inline-flex items-center gap-1 text-sm font-semibold text-[#E9560A]">
-        <ArrowLeft size={14} /> My Matches
-      </Link>
-      <div className="mx-auto max-w-xl">
+    <main className="space-y-4 p-4 sm:p-6 lg:p-8">
+      <div className="mx-auto max-w-6xl">
+        <Link href="/matches" className="inline-flex items-center gap-1 text-sm font-semibold text-[#E9560A]">
+          <ArrowLeft size={14} /> My Matches
+        </Link>
+      </div>
+      <div className="mx-auto max-w-6xl">
         {res.ok ? (
           <PersonCard
             person={res.person}
+            wide
             footer={
               <PersonActions
                 userId={res.person.userId}

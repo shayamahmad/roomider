@@ -5,6 +5,7 @@ import './globals.css';
 import { RoomiderProvider } from '@/context/RoomiderContext';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { AuthProvider } from '@/components/auth/AuthProvider';
+import StaleVersionReload from '@/components/layout/StaleVersionReload';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
@@ -30,6 +31,7 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-screen bg-[#FAF8F5] font-sans text-[#171412] antialiased">
+        <StaleVersionReload />
         <AuthProvider initialUser={user}>
           <RoomiderProvider>
             <AppHeader />

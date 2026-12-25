@@ -1,6 +1,7 @@
 export type CountryCode = 'IN' | 'US' | 'UK' | 'AU' | 'GLOBAL';
 
 export type IntentType = 'HAS_FLAT' | 'NEEDS_BOTH' | 'TEAM_UP';
+export type Gender = 'male' | 'female';
 export type SleepSchedule = 'early_bird' | 'balanced' | 'night_owl';
 export type GuestFrequency = 'rare' | 'weekends' | 'frequent';
 export type SmokingPolicy = 'non_smoker' | 'outside_only' | 'smoker';
@@ -47,6 +48,8 @@ export interface RoommateProfile {
   id: string;
   name: string;
   age: number;
+  /** used for same-gender matching */
+  gender?: Gender;
   occupation: string;
   companyOrSchool: string;
   countryCode: CountryCode;

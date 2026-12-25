@@ -1,7 +1,7 @@
 'use server';
 
 import { PROFILE_COLUMNS, toPerson, NO_BADGES, type ProfileRow } from '@/lib/people';
-import { check, fail, getAuthed, loadBadges, loadMe } from '@/lib/supabase/social';
+import { check, fail, getAuthed, loadBadges, loadMe, loadMyGender } from '@/lib/supabase/social';
 import type { Person, Result, SwipeAction } from '@/types/social';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -9,10 +9,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** People to swipe on: finished, discoverable profiles you have not liked or passed, best match first. */
 export async function getDiscoverFeed(
   scope: 'country' | 'everywhere' = 'country'
-): Promise<Result<{ hasProfile: boolean; people: Person[] }>> {
+): Promise<Result<{ hasProfile: boolean; needsGender: boolean; people: Person[] }>> {
   try {
     const { sb, userId } = await getAuthed();
     const me = await loadMe(sb, userId);
+    const gender = me?.gender ?? (await loadMyGender(sb, userId));
+
+    // Men only see men and women only see women, so we need to know which one you are.
+    if (!gender) return { ok: true, hasProfile: !!me, needsGender: true, people: [] };
 
     const { data: swiped, error: swipeErr } = await sb
       .from('swipes')
@@ -26,6 +30,7 @@ export async function getDiscoverFeed(
       .select(PROFILE_COLUMNS)
       .eq('onboarding_completed', true)
       .eq('is_discoverable', true)
+      .eq('gender', gender)
       .not('user_id', 'in', `(${exclude.join(',')})`)
       .limit(60);
     if (scope === 'country' && me) query = query.eq('country_code', me.countryCode);
@@ -39,7 +44,7 @@ export async function getDiscoverFeed(
       .map((r) => toPerson(r, me, badges.get(r.user_id) ?? NO_BADGES))
       .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
-    return { ok: true, hasProfile: !!me, people };
+    return { ok: true, hasProfile: !!me, needsGender: false, people };
   } catch (e) {
     return fail(e);
   }
@@ -70,7 +75,11 @@ export async function swipe(
     check(targetErr);
     if (!target) return { ok: false, error: 'This profile is no longer available.' };
 
-    const score = toPerson(target as ProfileRow, me).score ?? 0;
+    const them = toPerson(target as ProfileRow, me);
+    if (action === 'like' && (!me?.gender || them.gender !== me.gender)) {
+      return { ok: false, error: 'You can only like members of your own gender.' };
+    }
+    const score = them.score ?? 0;
 
     const { error } = await sb
       .from('swipes')
@@ -78,6 +87,9 @@ export async function swipe(
         { swiper_id: userId, target_id: targetId, action, score },
         { onConflict: 'swiper_id,target_id' }
       );
+    if (error?.message?.includes('same gender')) {
+      return { ok: false, error: 'You can only like members of your own gender.' };
+    }
     check(error);
 
     if (action !== 'like') return { ok: true, matched: false, matchId: null };

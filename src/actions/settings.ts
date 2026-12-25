@@ -11,6 +11,7 @@ export type AccountSettings = {
   providers: string[];
   hasProfile: boolean;
   discoverable: boolean;
+  gender: 'male' | 'female' | null;
   /** false when the SQL migration has not been run yet (no is_discoverable column) */
   discoverableSupported: boolean;
 };
@@ -25,10 +26,11 @@ export async function getSettings(): Promise<Result<{ settings: AccountSettings 
     let hasProfile = false;
     let discoverable = true;
     let discoverableSupported = true;
+    let gender: AccountSettings['gender'] = null;
 
     const { data, error } = await sb
       .from('profiles')
-      .select('onboarding_completed, is_discoverable')
+      .select('onboarding_completed, is_discoverable, gender')
       .eq('user_id', user.id)
       .maybeSingle();
     if (error) {
@@ -43,6 +45,7 @@ export async function getSettings(): Promise<Result<{ settings: AccountSettings 
     } else {
       hasProfile = !!data?.onboarding_completed;
       discoverable = data?.is_discoverable ?? true;
+      gender = data?.gender === 'male' || data?.gender === 'female' ? data.gender : null;
     }
 
     const providers = (user.app_metadata?.providers as string[] | undefined) ?? [
@@ -57,6 +60,7 @@ export async function getSettings(): Promise<Result<{ settings: AccountSettings 
         providers,
         hasProfile,
         discoverable,
+        gender,
         discoverableSupported,
       },
     };
@@ -112,6 +116,24 @@ export async function changePassword(password: string, confirm: string): Promise
     const { sb } = await getAuthed();
     const { error } = await sb.auth.updateUser({ password });
     if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Men see and match only men, women only women. Also stored inside the profile data. */
+export async function setMyGender(value: 'male' | 'female'): Promise<Result<object>> {
+  try {
+    if (value !== 'male' && value !== 'female') return { ok: false, error: 'Choose male or female.' };
+    const { sb, userId } = await getAuthed();
+    const { data: row, error: readErr } = await sb.from('profiles').select('data').eq('user_id', userId).maybeSingle();
+    check(readErr);
+    if (!row) return { ok: false, error: 'Create your profile first.' };
+
+    const data = { ...((row.data as Record<string, unknown>) ?? {}), gender: value };
+    const { error } = await sb.from('profiles').update({ gender: value, data }).eq('user_id', userId);
+    check(error);
     return { ok: true };
   } catch (e) {
     return fail(e);

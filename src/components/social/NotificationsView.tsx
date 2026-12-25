@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bell, CheckCheck, Heart, Info, Loader2, MessageSquare, X } from 'lucide-react';
 import {
@@ -45,7 +46,7 @@ export default function NotificationsView() {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
-        () => void load()
+        () => void load(),
       )
       .subscribe();
     return () => {
@@ -77,7 +78,7 @@ export default function NotificationsView() {
   const unread = items?.filter((n) => !n.readAt).length ?? 0;
 
   return (
-    <main className="space-y-6 p-6">
+    <main className="mx-auto max-w-[96rem] space-y-6 p-4 sm:p-6 lg:p-8">
       <PageTitle title="Notifications" subtitle={unread ? `${unread} unread` : 'You are all caught up.'}>
         {unread > 0 && (
           <button
@@ -108,42 +109,89 @@ export default function NotificationsView() {
       )}
 
       {items && items.length > 0 && (
-        <ul className="divide-y divide-[#F3E8DC] overflow-hidden rounded-2xl bg-[#FEF9F4] ring-1 ring-[#F3E8DC]">
-          {items.map((n) => {
-            const Icon = ICONS[n.type] ?? Info;
-            return (
-              <li key={n.id} className={cn('group flex items-start gap-3 px-4 py-3', !n.readAt && 'bg-white')}>
-                <button type="button" onClick={() => open(n)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
-                  <span
-                    className={cn(
-                      'grid h-9 w-9 shrink-0 place-items-center rounded-full',
-                      n.type === 'message' ? 'bg-indigo-50 text-indigo-600' : 'bg-[#FEEFDE] text-[#E9560A]'
-                    )}
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+          <ul className="divide-y divide-[#F3E8DC] overflow-hidden rounded-2xl bg-[#FEF9F4] ring-1 ring-[#F3E8DC]">
+            {items.map((n) => {
+              const Icon = ICONS[n.type] ?? Info;
+              return (
+                <li key={n.id} className={cn('group flex items-start gap-3 px-4 py-3', !n.readAt && 'bg-white')}>
+                  <button
+                    type="button"
+                    onClick={() => open(n)}
+                    className="flex min-w-0 flex-1 items-start gap-3 text-left"
                   >
-                    <Icon size={16} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className={cn('block text-sm text-[#111111]', !n.readAt ? 'font-extrabold' : 'font-semibold')}>
-                      {n.title}
+                    <span
+                      className={cn(
+                        'grid h-9 w-9 shrink-0 place-items-center rounded-full',
+                        n.type === 'message' ? 'bg-indigo-50 text-indigo-600' : 'bg-[#FEEFDE] text-[#E9560A]',
+                      )}
+                    >
+                      <Icon size={16} />
                     </span>
-                    {n.body && <span className="block truncate text-sm text-[#4A433D]">{n.body}</span>}
-                    <span className="text-xs text-[#78716C]">{shortTime(n.createdAt)}</span>
-                  </span>
-                  {!n.readAt && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#E9560A]" aria-label="Unread" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => remove(n.id)}
-                  aria-label="Delete notification"
-                  className="rounded-md p-1 text-[#A8A29E] opacity-100 hover:bg-[#F5F0EA] hover:text-[#111111] md:opacity-0 md:group-hover:opacity-100"
-                >
-                  <X size={15} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={cn('block text-sm text-[#111111]', !n.readAt ? 'font-extrabold' : 'font-semibold')}
+                      >
+                        {n.title}
+                      </span>
+                      {n.body && <span className="block truncate text-sm text-[#4A433D]">{n.body}</span>}
+                      <span className="text-xs text-[#78716C]">{shortTime(n.createdAt)}</span>
+                    </span>
+                    {!n.readAt && (
+                      <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-[#E9560A]" aria-label="Unread" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => remove(n.id)}
+                    aria-label="Delete notification"
+                    className="rounded-md p-1 text-[#A8A29E] opacity-100 hover:bg-[#F5F0EA] hover:text-[#111111] md:opacity-0 md:group-hover:opacity-100"
+                  >
+                    <X size={15} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <Summary items={items} />
+        </div>
       )}
     </main>
+  );
+}
+
+/** Side column on wide screens: what the list contains, with shortcuts. */
+function Summary({ items }: { items: NotificationItem[] }) {
+  const count = (type: NotificationItem['type']) => items.filter((n) => n.type === type && !n.readAt).length;
+  const rows = [
+    { label: 'New matches', value: count('match'), icon: Heart, href: '/matches' },
+    { label: 'Unread messages', value: count('message'), icon: MessageSquare, href: '/messages' },
+    { label: 'New likes', value: count('like'), icon: Heart, href: '/discover' },
+  ];
+  return (
+    <aside className="sticky top-6 hidden space-y-4 xl:block">
+      <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#EFE4D6]">
+        <h2 className="text-sm font-extrabold text-[#111111]">Unread by type</h2>
+        <ul className="mt-3 space-y-1">
+          {rows.map(({ label, value, icon: Icon, href }) => (
+            <li key={label}>
+              <Link
+                href={href}
+                className="flex items-center gap-3 rounded-xl px-2 py-2 text-sm transition hover:bg-[#FDF8F2]"
+              >
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-[#FEEFDE] text-[#E9560A]">
+                  <Icon size={15} />
+                </span>
+                <span className="flex-1 font-semibold text-[#4A433D]">{label}</span>
+                <span className="font-extrabold text-[#111111]">{value}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <p className="rounded-2xl bg-[#FEF3E6] p-4 text-xs leading-relaxed text-[#4A433D] ring-1 ring-[#F6D9B8]">
+        Tip: hover a notification and press <strong>×</strong> to remove it. Opening one marks it as read.
+      </p>
+    </aside>
   );
 }

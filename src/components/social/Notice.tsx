@@ -14,9 +14,12 @@ export default function Notice({ error, needsSetup }: { error: string; needsSetu
             Open your Supabase project → <strong>SQL Editor</strong> → <strong>New query</strong>.
           </li>
           <li>
-            Paste the contents of{' '}
-            <code className="rounded bg-white px-1">supabase/migrations/20261224000000_social_features.sql</code>{' '}
-            and click <strong>Run</strong>.
+            Run each file in <code className="rounded bg-white px-1">supabase/migrations</code> that you haven&apos;t
+            run yet, oldest first: paste it in and click <strong>Run</strong>.
+            <ul className="mt-1 list-disc pl-5 text-xs">
+              <li>20261224000000_social_features.sql</li>
+              <li>20261225000000_same_gender_matching.sql</li>
+            </ul>
           </li>
           <li>Reload this page.</li>
         </ol>

@@ -13,6 +13,7 @@ import {
 import type {
   CompatibilityBreakdown,
   CountryCode,
+  Gender,
   HingePrompt,
   IntentType,
   RoommateProfile,
@@ -28,10 +29,11 @@ export type ProfileRow = {
   country_code: string | null;
   bio: string | null;
   avatar_url: string | null;
+  gender?: string | null;
   data: Record<string, unknown> | null;
 };
 
-export const PROFILE_COLUMNS = 'user_id, name, age, city, country_code, bio, avatar_url, data';
+export const PROFILE_COLUMNS = 'user_id, name, age, city, country_code, bio, avatar_url, gender, data';
 
 export const NO_BADGES: TrustBadges = { govId: false, workEmail: false, linkedIn: false, localCheck: false };
 
@@ -44,6 +46,10 @@ const num = (v: unknown, fallback: number) =>
 
 function countryOf(v: unknown): CountryCode {
   return typeof v === 'string' && v in COUNTRY_CONFIGS ? (v as CountryCode) : 'GLOBAL';
+}
+
+export function genderOf(v: unknown): Gender | null {
+  return v === 'male' || v === 'female' ? v : null;
 }
 
 export function initialsOf(name: string): string {
@@ -77,6 +83,7 @@ export function toRoommateProfile(row: ProfileRow): RoommateProfile {
     id: row.user_id,
     name,
     age: row.age ?? num(d.age, 0),
+    gender: genderOf(row.gender) ?? genderOf(d.gender) ?? undefined,
     occupation: str(d.occupation),
     companyOrSchool: str(d.companyOrSchool),
     countryCode,
@@ -142,6 +149,7 @@ export function toPerson(
     userId: row.user_id,
     name: p.name,
     initials: p.avatarInitials,
+    gender: p.gender ?? null,
     age: p.age || null,
     occupation: p.occupation,
     companyOrSchool: p.companyOrSchool,

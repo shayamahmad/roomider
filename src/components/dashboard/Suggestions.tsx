@@ -8,10 +8,11 @@ import Notice, { EmptyState } from '@/components/social/Notice';
 import type { Person } from '@/types/social';
 import MatchCard from './MatchCard';
 
-/** Dashboard: your three best new matches from Discover. */
+/** Dashboard: your six best new matches from Discover. */
 export default function Suggestions() {
   const [people, setPeople] = useState<Person[] | null>(null);
   const [hasProfile, setHasProfile] = useState(true);
+  const [needsGender, setNeedsGender] = useState(false);
   const [err, setErr] = useState<{ error: string; needsSetup?: boolean } | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -21,7 +22,8 @@ export default function Suggestions() {
       const res = await getDiscoverFeed('country');
       if (!res.ok) return setErr(res);
       setHasProfile(res.hasProfile);
-      setPeople(res.people.slice(0, 3));
+      setNeedsGender(res.needsGender);
+      setPeople(res.people.slice(0, 6));
     })();
   }, []);
 
@@ -51,7 +53,14 @@ export default function Suggestions() {
       )}
 
       {people?.length === 0 &&
-        (hasProfile ? (
+        (needsGender && hasProfile ? (
+          <EmptyState
+            icon={<Search size={24} />}
+            title="Choose who you're matched with"
+            body="Roomider matches men with men and women with women. Pick yours on Discover to see your top matches."
+            action={{ href: '/discover', label: 'Choose now' }}
+          />
+        ) : hasProfile ? (
           <EmptyState
             icon={<Search size={24} />}
             title="No new people right now"
@@ -68,7 +77,7 @@ export default function Suggestions() {
         ))}
 
       {people && people.length > 0 && (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2 2xl:grid-cols-3">
           {people.map((p) => (
             <MatchCard
               key={p.userId}

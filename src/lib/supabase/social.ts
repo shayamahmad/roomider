@@ -29,7 +29,7 @@ export function check(error: PgError): void {
     /does not exist|could not find the (table|function)/i.test(error.message);
   if (missing) {
     throw new SetupError(
-      'The database is not set up for this feature yet. Run supabase/migrations/20261224000000_social_features.sql in the Supabase SQL Editor.'
+      'The database is not set up for this feature yet. Run the files in supabase/migrations (oldest first) in the Supabase SQL Editor.'
     );
   }
   throw new Error(error.message);
@@ -50,6 +50,13 @@ export async function loadMe(sb: Db, userId: string): Promise<RoommateProfile | 
   check(error);
   if (!data || !data.onboarding_completed) return null;
   return toRoommateProfile(data as ProfileRow);
+}
+
+/** Your saved gender, even if the rest of the profile is not finished yet. */
+export async function loadMyGender(sb: Db, userId: string): Promise<'male' | 'female' | null> {
+  const { data, error } = await sb.from('profiles').select('gender').eq('user_id', userId).maybeSingle();
+  check(error);
+  return data?.gender === 'male' || data?.gender === 'female' ? data.gender : null;
 }
 
 export async function loadBadges(sb: Db, ids: string[]): Promise<Map<string, TrustBadges>> {
@@ -96,7 +103,7 @@ export async function loadPeople(
 /** A stand-in card for someone whose profile can no longer be read. */
 export function hiddenPerson(userId: string): Person {
   return toPerson(
-    { user_id: userId, name: 'Roomider member', age: null, city: null, country_code: null, bio: null, avatar_url: null, data: {} },
+    { user_id: userId, name: 'Roomider member', age: null, gender: null, city: null, country_code: null, bio: null, avatar_url: null, data: {} },
     null
   );
 }

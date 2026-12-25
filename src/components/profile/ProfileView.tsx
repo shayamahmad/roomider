@@ -112,7 +112,7 @@ export default function ProfileView({
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <Badge variant="indigo">

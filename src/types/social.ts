@@ -1,4 +1,4 @@
-import type { CountryCode, HingePrompt, IntentType } from '@/types/roomider';
+import type { CountryCode, Gender, HingePrompt, IntentType } from '@/types/roomider';
 
 export type TrustBadges = {
   govId: boolean;
@@ -12,6 +12,7 @@ export type Person = {
   userId: string;
   name: string;
   initials: string;
+  gender: Gender | null;
   age: number | null;
   occupation: string;
   companyOrSchool: string;

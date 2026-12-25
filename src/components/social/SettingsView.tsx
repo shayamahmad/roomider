@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Eye, EyeOff, KeyRound, Loader2, LogOut, User } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Loader2, LogOut, User, Users } from 'lucide-react';
 import {
   changePassword,
   getSettings,
   setDiscoverable,
+  setMyGender,
   updateDisplayName,
   type AccountSettings,
 } from '@/actions/settings';
@@ -56,6 +57,8 @@ export default function SettingsView() {
   const [savingPw, setSavingPw] = useState(false);
 
   const [visStatus, setVisStatus] = useState<Status>(null);
+  const [genderStatus, setGenderStatus] = useState<Status>(null);
+  const [savingGender, setSavingGender] = useState(false);
   const [savingVis, setSavingVis] = useState(false);
 
   useEffect(() => {
@@ -103,8 +106,22 @@ export default function SettingsView() {
     setVisStatus({ kind: 'ok', text: next ? 'You are visible in Discover.' : 'You are hidden from Discover.' });
   };
 
+  const chooseGender = async (g: 'male' | 'female') => {
+    if (!settings || settings.gender === g) return;
+    setSavingGender(true);
+    setGenderStatus(null);
+    const res = await setMyGender(g);
+    setSavingGender(false);
+    if (!res.ok) return setGenderStatus({ kind: 'error', text: res.error });
+    setSettings({ ...settings, gender: g });
+    setGenderStatus({
+      kind: 'ok',
+      text: g === 'male' ? 'You will now see and match with men only.' : 'You will now see and match with women only.',
+    });
+  };
+
   return (
-    <main className="space-y-6 p-6">
+    <main className="mx-auto max-w-[96rem] space-y-6 p-4 sm:p-6 lg:p-8">
       <PageTitle title="Settings" subtitle="Manage your account and privacy." />
 
       {err && <Notice error={err.error} needsSetup={err.needsSetup} />}
@@ -115,7 +132,7 @@ export default function SettingsView() {
       )}
 
       {settings && (
-        <div className="grid max-w-3xl gap-5">
+        <div className="gap-5 xl:columns-2 [&>*]:mb-5 [&>*]:break-inside-avoid">
           <Section icon={<User size={18} />} title="Account">
             <p className="text-sm text-[#4A433D]">
               Signed in as <strong className="text-[#111111]">{settings.email}</strong>
@@ -134,6 +151,41 @@ export default function SettingsView() {
             </form>
             <StatusLine status={nameStatus} />
           </Section>
+
+          {settings.hasProfile && settings.discoverableSupported && (
+            <Section icon={<Users size={18} />} title="Matching">
+              <p className="text-sm text-[#4A433D]">
+                Roomider matches men with men and women with women. You only see, and are seen by, members of the
+                same gender.
+              </p>
+              <div className="mt-3 flex gap-2" role="radiogroup" aria-label="I am">
+                {([
+                  ['male', 'Male'],
+                  ['female', 'Female'],
+                ] as const).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={settings.gender === value}
+                    disabled={savingGender}
+                    onClick={() => chooseGender(value)}
+                    className={`rounded-lg px-5 py-2.5 text-sm font-semibold transition disabled:opacity-50 ${
+                      settings.gender === value
+                        ? 'bg-[#F55D0B] text-white'
+                        : 'border border-[#E2D9CE] bg-white text-[#111111] hover:bg-[#FDF8F2]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {!settings.gender && (
+                <p className="mt-2 text-sm font-semibold text-amber-700">Choose one to start seeing people in Discover.</p>
+              )}
+              <StatusLine status={genderStatus} />
+            </Section>
+          )}
 
           <Section icon={settings.discoverable ? <Eye size={18} /> : <EyeOff size={18} />} title="Privacy">
             {!settings.hasProfile ? (

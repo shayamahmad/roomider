@@ -29,6 +29,7 @@ import {
   CountryCode,
   ExpenseStyle,
   GuestFrequency,
+  Gender,
   IntentType,
   PetPolicy,
   SleepSchedule,
@@ -117,7 +118,13 @@ export default function ProfileWizard({
   };
 
   // Steps 1-4: save the answers to Supabase, then go to the next step.
+  const genderMissing = userProfile.gender !== 'male' && userProfile.gender !== 'female';
+
   const handleNext = async () => {
+    if (step === 0 && genderMissing) {
+      setSaveError('Please choose whether you are male or female.');
+      return;
+    }
     if (onSaveStep && step <= 3) {
       setSaving(true);
       setSaveError('');
@@ -138,6 +145,11 @@ export default function ProfileWizard({
   };
 
   const handleFinish = async () => {
+    if (genderMissing) {
+      setStep(0);
+      setSaveError('Please choose whether you are male or female.');
+      return;
+    }
     setSaving(true);
     setSaveError('');
     try {
@@ -151,7 +163,7 @@ export default function ProfileWizard({
   };
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:py-12">
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
       {/* Header & Progress */}
       <div className="mb-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -229,6 +241,40 @@ export default function ProfileWizard({
                   </h2>
                   <p className="text-xs text-[#6B6257]">
                     Switching countries updates currencies, room types, and local rules instantly.
+                  </p>
+                </div>
+
+                {/* Gender: men are matched only with men, women only with women */}
+                <div>
+                  <label className="mb-2 block text-xs font-bold text-[#4A423A]">
+                    I am <span className="text-[#E85D3F]">*</span>
+                  </label>
+                  <div className="grid max-w-sm grid-cols-2 gap-2.5">
+                    {([
+                      ['male', 'Male'],
+                      ['female', 'Female'],
+                    ] as [Gender, string][]).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={userProfile.gender === value}
+                        onClick={() => {
+                          updateUserProfile({ ...userProfile, gender: value });
+                          setSaveError('');
+                        }}
+                        className={`rounded-2xl border p-3.5 text-center text-xs font-extrabold transition-all ${
+                          userProfile.gender === value
+                            ? 'border-[#E85D3F] bg-[#FFF5F2] text-[#171412] ring-2 ring-[#E85D3F]/15'
+                            : 'border-[#E5DDD0] bg-[#FAF8F5] text-[#4A423A] hover:bg-white'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-[#6B6257]">
+                    Roomider matches men with men and women with women. You&apos;ll only see, and be seen by,
+                    members of the same gender.
                   </p>
                 </div>
 

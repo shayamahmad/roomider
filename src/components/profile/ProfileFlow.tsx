@@ -37,8 +37,11 @@ export default function ProfileFlow() {
   // First load: fetch the saved profile from Supabase, or start the wizard.
   useEffect(() => {
     if (!isLoaded) return;
+    // No user means the session just ended (sign-out, or expired in another tab).
+    // This page is login-only, so keep showing "loading" while the app moves away,
+    // instead of flashing the empty step-1 wizard.
     if (!user) {
-      setMode('wizard');
+      setMode('loading');
       return;
     }
 
