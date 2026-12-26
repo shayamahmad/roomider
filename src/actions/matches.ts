@@ -78,6 +78,44 @@ export async function getSaved(): Promise<Result<{ people: Person[] }>> {
   }
 }
 
+/**
+ * People you liked who have not liked you back yet, newest like first.
+ * Once they like you back they become a match, so they are left out here.
+ */
+export async function getLiked(): Promise<Result<{ people: Person[] }>> {
+  try {
+    const { sb, userId } = await getAuthed();
+
+    const { data, error } = await sb
+      .from('swipes')
+      .select('target_id')
+      .eq('swiper_id', userId)
+      .eq('action', 'like')
+      .order('updated_at', { ascending: false });
+    check(error);
+
+    // everyone you are already matched with
+    const { data: mm, error: mmErr } = await sb
+      .from('mutual_matches')
+      .select('user_a, user_b')
+      .or(`user_a.eq.${userId},user_b.eq.${userId}`);
+    check(mmErr);
+    const matched = new Set<string>();
+    for (const m of (mm ?? []) as { user_a: string; user_b: string }[]) {
+      matched.add(m.user_a === userId ? m.user_b : m.user_a);
+    }
+
+    const ids = (data ?? []).map((r) => r.target_id as string).filter((id) => !matched.has(id));
+    if (!ids.length) return { ok: true, people: [] };
+
+    const me = await loadMe(sb, userId);
+    const people = await loadPeople(sb, ids, me);
+    return { ok: true, people: ids.map((id) => people.get(id)).filter((p): p is Person => !!p) };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 /** Unmatch: deletes the match and its chat, and keeps the person out of your Discover feed. */
 export async function unmatch(matchId: string): Promise<Result<object>> {
   try {

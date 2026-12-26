@@ -2,33 +2,36 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Bookmark, Flame, Heart, Loader2, MapPin, MessageSquare, Trash2, UserX } from 'lucide-react';
+import { Bookmark, Flame, Heart, HeartOff, Loader2, MapPin, MessageSquare, Trash2, UserX } from 'lucide-react';
 import { swipe, undoSwipe } from '@/actions/discover';
-import { getMatches, getSaved, unmatch } from '@/actions/matches';
+import { getLiked, getMatches, getSaved, unmatch } from '@/actions/matches';
 import { shortTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import type { MatchItem, Person } from '@/types/social';
 import Notice, { EmptyState, PageTitle } from './Notice';
 import PersonAvatar from './PersonAvatar';
 
-type Tab = 'matches' | 'saved';
+type Tab = 'matches' | 'saved' | 'liked';
 type Err = { error: string; needsSetup?: boolean } | null;
 
 export default function MatchesView() {
   const [tab, setTab] = useState<Tab>('matches');
   const [matches, setMatches] = useState<MatchItem[] | null>(null);
   const [saved, setSaved] = useState<Person[] | null>(null);
+  const [liked, setLiked] = useState<Person[] | null>(null);
   const [err, setErr] = useState<Err>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [info, setInfo] = useState('');
 
   const load = useCallback(async () => {
     setErr(null);
-    const [m, s] = await Promise.all([getMatches(), getSaved()]);
+    const [m, s, l] = await Promise.all([getMatches(), getSaved(), getLiked()]);
     if (!m.ok) return setErr(m);
     if (!s.ok) return setErr(s);
+    if (!l.ok) return setErr(l);
     setMatches(m.matches);
     setSaved(s.people);
+    setLiked(l.people);
   }, []);
 
   useEffect(() => {
@@ -50,6 +53,8 @@ export default function MatchesView() {
     setBusyId(null);
     if (!res.ok) return setErr(res);
     setSaved((list) => list?.filter((x) => x.userId !== p.userId) ?? null);
+    // not a match yet: show them in the Liked tab while we wait for a like back
+    if (!res.matched) setLiked((list) => [p, ...(list ?? []).filter((x) => x.userId !== p.userId)]);
     setInfo(res.matched ? `It's a match with ${p.name}!` : `You liked ${p.name}. You'll match if they like you back.`);
     if (res.matched) void load();
   };
@@ -62,14 +67,26 @@ export default function MatchesView() {
     setSaved((list) => list?.filter((x) => x.userId !== p.userId) ?? null);
   };
 
+  const removeLiked = async (p: Person) => {
+    setBusyId(p.userId);
+    const res = await undoSwipe(p.userId);
+    setBusyId(null);
+    if (!res.ok) return setErr(res);
+    setLiked((list) => list?.filter((x) => x.userId !== p.userId) ?? null);
+  };
+
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: 'matches', label: 'Matches', count: matches?.length },
     { id: 'saved', label: 'Saved', count: saved?.length },
+    { id: 'liked', label: 'Liked', count: liked?.length },
   ];
 
   return (
     <main className="mx-auto max-w-[96rem] space-y-6 p-4 sm:p-6 lg:p-8">
-      <PageTitle title="My Matches" subtitle="People who liked you back, and people you saved for later." />
+      <PageTitle
+        title="My Matches"
+        subtitle="People who liked you back, people you saved for later, and people you liked."
+      />
 
       <div className="flex gap-2 border-b border-[#EFE4D6]">
         {tabs.map((t) => (
@@ -99,6 +116,7 @@ export default function MatchesView() {
         </p>
       )}
 
+      {/* ---------------- MATCHES ---------------- */}
       {tab === 'matches' && matches && matches.length === 0 && (
         <EmptyState
           icon={<Heart size={24} />}
@@ -176,6 +194,7 @@ export default function MatchesView() {
         </div>
       )}
 
+      {/* ---------------- SAVED ---------------- */}
       {tab === 'saved' && saved && saved.length === 0 && (
         <EmptyState
           icon={<Bookmark size={24} />}
@@ -235,6 +254,75 @@ export default function MatchesView() {
                   className="grid place-items-center rounded-lg border border-[#E2D9CE] bg-white px-3 text-[#78716C] hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
                 >
                   <Trash2 size={15} />
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {/* ---------------- LIKED ---------------- */}
+      {tab === 'liked' && liked && liked.length === 0 && (
+        <EmptyState
+          icon={<Heart size={24} />}
+          title="You haven't liked anyone yet"
+          body="People you like on Discover show up here until they like you back. Then they move to Matches."
+          action={{ href: '/discover', label: 'Go to Discover' }}
+        />
+      )}
+
+      {tab === 'liked' && liked && liked.length > 0 && (
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {liked.map((p) => (
+            <article key={p.userId} className="rounded-2xl bg-[#FDFAF5] p-4 shadow-sm ring-1 ring-[#EFE4D6]">
+              <div className="flex items-center gap-3">
+                <PersonAvatar person={p} size="lg" />
+                <div className="min-w-0 flex-1">
+                  <h3 className="truncate font-bold text-[#111111]">
+                    {p.name}
+                    {p.age ? `, ${p.age}` : ''}
+                  </h3>
+                  <p className="flex items-center gap-1 truncate text-sm text-[#4A433D]">
+                    <MapPin size={13} className="text-[#E9560A]" /> {p.city || p.occupation}
+                  </p>
+                </div>
+                {p.score !== null && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FDF5E9] px-2.5 py-1 text-xs font-bold text-[#E9560A]">
+                    <Flame size={12} /> {p.score}%
+                  </span>
+                )}
+              </div>
+
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#FDF5E9] px-2.5 py-1 text-xs font-semibold text-[#E9560A]">
+                <Heart size={12} className="fill-current" /> You liked · waiting for a like back
+              </p>
+
+              {p.tags.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {p.tags.map((t) => (
+                    <span key={t} className="rounded-md bg-[#EEEAE7] px-2 py-1 text-xs font-medium text-[#57534E]">
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
+                <Link
+                  href={`/people/${p.userId}`}
+                  className="flex items-center justify-center rounded-lg bg-[#F55D0B] py-2 text-sm font-semibold text-white hover:bg-[#D94C07]"
+                >
+                  View profile
+                </Link>
+                <button
+                  type="button"
+                  title="Unlike"
+                  aria-label={`Unlike ${p.name}`}
+                  disabled={busyId === p.userId}
+                  onClick={() => removeLiked(p)}
+                  className="grid place-items-center rounded-lg border border-[#E2D9CE] bg-white px-3 text-[#78716C] hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                >
+                  <HeartOff size={15} />
                 </button>
               </div>
             </article>

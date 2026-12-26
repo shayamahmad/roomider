@@ -155,8 +155,16 @@ export default function LandingPage() {
             </div>
 
             {/* Right Column: Live Localized Sample Cards */}
-            <div className="space-y-4 lg:col-span-6">
-            </div>
+       {/* Right Column: Roomider Hero Image */}
+      <div className="space-y-4 lg:col-span-6 flex items-center justify-center">
+      <div className="relative w-full max-w-[700px]">
+      <img
+      src="main.png"
+      alt="Roomider - Find your compatible flatmates"
+      className="w-full h-auto object-contain"
+    />
+  </div>
+</div>
           </div>
         </div>
       </section>
