@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   Compass,
   FileCheck2,
+  LayoutDashboard,
+  LogIn,
   MapPin,
   ShieldCheck,
   SlidersHorizontal,
@@ -20,6 +22,7 @@ import {
   convertPeriodAmount,
   formatMoney,
 } from '@/config/countries';
+import { useAuth } from '@/components/auth/AuthProvider';
 import { useRoomider } from '@/context/RoomiderContext';
 import { calculateCompatibility } from '@/lib/compatibility';
 import { INTENT_LABELS, SLEEP_LABELS } from '@/lib/utils';
@@ -34,6 +37,16 @@ export default function LandingPage() {
     userProfile,
     candidates,
   } = useRoomider();
+
+  // Logged out: the buttons lead to sign up / sign in.  Logged in: dashboard / profile.
+  // Change the href and label values below to rename a button or point it somewhere else.
+  const { user } = useAuth();
+  const primaryBtn = user
+    ? { href: '/dashboard', label: 'Go to Dashboard', Icon: LayoutDashboard }
+    : { href: '/sign-up', label: 'Get started free', Icon: Compass };
+  const secondaryBtn = user
+    ? { href: '/profile', label: 'Build Your Lifestyle Profile', Icon: SlidersHorizontal }
+    : { href: '/sign-in', label: 'Sign in', Icon: LogIn };
 
   const previewCandidates = candidates
     .map((c) => ({
@@ -107,20 +120,20 @@ export default function LandingPage() {
 
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Link
-                  href="/discover"
+                  href={primaryBtn.href}
                   className="inline-flex items-center gap-2 rounded-2xl bg-[#E85D3F] px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-[#E85D3F]/20 transition-all hover:-translate-y-0.5 hover:bg-[#D44C2F]"
                 >
-                  <Compass className="h-4 w-4" />
-                  <span>Swipe in {countryConfig.defaultCity}</span>
+                  <primaryBtn.Icon className="h-4 w-4" />
+                  <span>{primaryBtn.label}</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
 
                 <Link
-                  href="/onboarding"
+                  href={secondaryBtn.href}
                   className="inline-flex items-center gap-2 rounded-2xl border border-[#D8CFC2] bg-white px-5 py-3.5 text-sm font-bold text-[#171412] transition-all hover:border-[#171412]"
                 >
-                  <SlidersHorizontal className="h-4 w-4 text-indigo-600" />
-                  <span>Build Your Lifestyle Profile</span>
+                  <secondaryBtn.Icon className="h-4 w-4 text-indigo-600" />
+                  <span>{secondaryBtn.label}</span>
                 </Link>
               </div>
 
@@ -154,17 +167,17 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Right Column: Live Localized Sample Cards */}
-       {/* Right Column: Roomider Hero Image */}
-      <div className="space-y-4 lg:col-span-6 flex items-center justify-center">
-      <div className="relative w-full max-w-[700px]">
-      <img
-      src="main.png"
-      alt="Roomider - Find your compatible flatmates"
-      className="w-full h-auto object-contain"
-    />
-  </div>
-</div>
+            {/* Right Column: Roomider hero image (file: public/main.png) */}
+            <div className="flex items-center justify-center lg:col-span-6">
+              <div className="relative w-full max-w-[700px]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/main.png"
+                  alt="Roomider - Find your compatible flatmates"
+                  className="h-auto w-full object-contain"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </section>
